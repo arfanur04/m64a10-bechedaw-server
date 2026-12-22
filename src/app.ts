@@ -8,6 +8,7 @@ import { generalRateLimiter } from './middlewares/rateLimit.js';
 import { errorHandler } from './middlewares/error.js';
 import { notFoundHandler } from './middlewares/notFound.js';
 import apiRouter from './routes.js';
+import { paymentWebhook } from './modules/payment/payment.controller.js';
 
 const app = express();
 
@@ -24,9 +25,13 @@ app.use(
 app.use(pinoHttp({ logger }));
 app.use(generalRateLimiter);
 
-// NOTE: the Stripe webhook (`POST /api/v1/payments/webhook`) is mounted with
-// `express.raw` BEFORE `express.json` — see the mount just above this block
-// once the payment module lands (Phase 8).
+// Stripe webhook: raw body required for signature verification — must be
+// mounted BEFORE `express.json` (Phase 8).
+app.post(
+  '/api/v1/payments/webhook',
+  express.raw({ type: 'application/json' }),
+  paymentWebhook,
+);
 
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));

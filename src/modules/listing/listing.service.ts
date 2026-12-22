@@ -135,11 +135,24 @@ export async function listPublicListings(
 ): Promise<PublicListResult> {
   const filter: Record<string, unknown> = { status: 'active', isDeleted: false };
 
-  if (query.search) {
-    const rx = new RegExp(escapeRegex(query.search), 'i');
+  const searchTerm = query.search ?? query.q;
+  if (searchTerm) {
+    const rx = new RegExp(escapeRegex(searchTerm), 'i');
     filter.$or = [{ title: rx }, { description: rx }];
   }
   if (query.categoryId) filter.categoryId = query.categoryId;
+  if (query.category && !query.categoryId) {
+    // Resolve a category *name* filter to its id (no match → empty result set).
+    const CategoryModel = mongoose.models.Category as
+      | Model<{ _id: mongoose.Types.ObjectId; name: string }>
+      | undefined;
+    if (CategoryModel) {
+      const cat = await CategoryModel.findOne({
+        name: new RegExp(`^${escapeRegex(query.category)}$`, 'i'),
+      });
+      filter.categoryId = cat ? cat._id : new mongoose.Types.ObjectId();
+    }
+  }
   if (query.condition) filter.condition = query.condition;
   if (query.location) filter.location = new RegExp(escapeRegex(query.location), 'i');
   if (query.featured === 'true') filter.isFeatured = true;

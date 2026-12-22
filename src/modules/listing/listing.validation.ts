@@ -17,6 +17,7 @@ export const updateListingSchema = createListingSchema.partial();
 
 export const listingQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
+  q: z.string().trim().max(100).optional(),
   categoryId: z.string().regex(/^[0-9a-fA-F]{24}$/).optional(),
   category: z.string().trim().max(100).optional(),
   minPrice: z.coerce.number().min(0).optional(),

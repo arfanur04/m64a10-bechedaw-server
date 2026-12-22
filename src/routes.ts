@@ -6,6 +6,8 @@ import sellerApplicationRouter from './modules/sellerApplication/sellerApplicati
 import listingRouter from './modules/listing/listing.route.js';
 import orderRouter from './modules/order/order.route.js';
 import paymentRouter from './modules/payment/payment.route.js';
+import reviewRouter from './modules/review/review.route.js';
+import notificationRouter from './modules/notification/notification.route.js';
 
 const router = Router();
 
@@ -15,6 +17,8 @@ router.use('/seller-applications', sellerApplicationRouter);
 router.use('/listings', listingRouter);
 router.use('/orders', orderRouter);
 router.use('/payments', paymentRouter);
+router.use('/reviews', reviewRouter);
+router.use('/notifications', notificationRouter);
 
 router.get('/health', (_req, res) => {
   sendResponse(res, { message: 'Bechedaw API is healthy', data: { status: 'ok' } });

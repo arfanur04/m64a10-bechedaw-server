@@ -1,12 +1,7 @@
 import mongoose, { Schema, type HydratedDocument, type Model } from 'mongoose';
 
 export type OrderStatus =
-  | 'pending'
-  | 'confirmed'
-  | 'shipped'
-  | 'delivered'
-  | 'cancelled'
-  | 'refunded';
+  'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled' | 'refunded';
 export type PaymentStatus = 'unpaid' | 'paid' | 'failed' | 'refunded';
 
 export interface IStatusHistoryEntry {

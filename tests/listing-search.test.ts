@@ -23,11 +23,57 @@ async function seed() {
 
   const base = { sellerId, status: 'active' as const, images: [] };
   await Listing.create([
-    { ...base, title: 'iPhone 12 Pro', description: 'Great camera phone', price: 60000, categoryId: phonesId, condition: 'like-new', location: 'Dhaka', views: 50 },
-    { ...base, title: 'Samsung Galaxy S21', description: 'Android phone', price: 35000, categoryId: phonesId, condition: 'used', location: 'Chattogram', views: 200 },
-    { ...base, title: 'Xiaomi Redmi Note', description: 'Budget phone', price: 15000, categoryId: phonesId, condition: 'used', location: 'Dhaka', views: 10, isFeatured: true },
-    { ...base, title: 'Yamaha FZ bike', description: 'Motorbike in good condition', price: 180000, categoryId: bikesId, condition: 'used', location: 'Sylhet', views: 5 },
-    { ...base, title: 'Pending phone', description: 'not live yet', price: 9999, categoryId: phonesId, condition: 'new', location: 'Dhaka', status: 'pending' },
+    {
+      ...base,
+      title: 'iPhone 12 Pro',
+      description: 'Great camera phone',
+      price: 60000,
+      categoryId: phonesId,
+      condition: 'like-new',
+      location: 'Dhaka',
+      views: 50,
+    },
+    {
+      ...base,
+      title: 'Samsung Galaxy S21',
+      description: 'Android phone',
+      price: 35000,
+      categoryId: phonesId,
+      condition: 'used',
+      location: 'Chattogram',
+      views: 200,
+    },
+    {
+      ...base,
+      title: 'Xiaomi Redmi Note',
+      description: 'Budget phone',
+      price: 15000,
+      categoryId: phonesId,
+      condition: 'used',
+      location: 'Dhaka',
+      views: 10,
+      isFeatured: true,
+    },
+    {
+      ...base,
+      title: 'Yamaha FZ bike',
+      description: 'Motorbike in good condition',
+      price: 180000,
+      categoryId: bikesId,
+      condition: 'used',
+      location: 'Sylhet',
+      views: 5,
+    },
+    {
+      ...base,
+      title: 'Pending phone',
+      description: 'not live yet',
+      price: 9999,
+      categoryId: phonesId,
+      condition: 'new',
+      location: 'Dhaka',
+      status: 'pending',
+    },
   ]);
 }
 
@@ -46,7 +92,9 @@ describe('public listing search', () => {
     expect(titles).toEqual(['Samsung Galaxy S21', 'Xiaomi Redmi Note']);
 
     const byCondition = await request(app).get('/api/v1/listings?condition=used&location=Dhaka');
-    expect(byCondition.body.data.map((l: { title: string }) => l.title)).toEqual(['Xiaomi Redmi Note']);
+    expect(byCondition.body.data.map((l: { title: string }) => l.title)).toEqual([
+      'Xiaomi Redmi Note',
+    ]);
 
     const byRange = await request(app).get('/api/v1/listings?minPrice=50000&maxPrice=100000');
     expect(byRange.body.data.map((l: { title: string }) => l.title)).toEqual(['iPhone 12 Pro']);
@@ -54,7 +102,9 @@ describe('public listing search', () => {
 
   it('sorts by price asc/desc and views', async () => {
     const asc = await request(app).get('/api/v1/listings?sort=price_asc&limit=100');
-    expect(asc.body.data.map((l: { price: number }) => l.price)).toEqual([15000, 35000, 60000, 180000]);
+    expect(asc.body.data.map((l: { price: number }) => l.price)).toEqual([
+      15000, 35000, 60000, 180000,
+    ]);
 
     const desc = await request(app).get('/api/v1/listings?sort=price_desc&limit=100');
     expect(desc.body.data[0].price).toBe(180000);

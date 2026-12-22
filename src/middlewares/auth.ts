@@ -28,29 +28,31 @@ export async function verifyAccessToken(token: string): Promise<JWTPayload> {
  * (issuer + audience checked), then load the user from the `users`
  * collection. Role / sellerStatus / isBanned always come from the DB.
  */
-export const requireAuth = asyncHandler(async (req: Request, _res: Response, next: NextFunction) => {
-  const header = req.get('authorization') ?? '';
-  const [scheme, token] = header.split(' ');
-  if (scheme !== 'Bearer' || !token) {
-    throw AppError.unauthorized('Missing Bearer token');
-  }
+export const requireAuth = asyncHandler(
+  async (req: Request, _res: Response, next: NextFunction) => {
+    const header = req.get('authorization') ?? '';
+    const [scheme, token] = header.split(' ');
+    if (scheme !== 'Bearer' || !token) {
+      throw AppError.unauthorized('Missing Bearer token');
+    }
 
-  let payload: JWTPayload;
-  try {
-    payload = await verifyAccessToken(token);
-  } catch {
-    throw AppError.unauthorized('Invalid or expired token');
-  }
+    let payload: JWTPayload;
+    try {
+      payload = await verifyAccessToken(token);
+    } catch {
+      throw AppError.unauthorized('Invalid or expired token');
+    }
 
-  const subject = typeof payload.sub === 'string' ? payload.sub : null;
-  if (!subject) throw AppError.unauthorized('Token missing subject');
+    const subject = typeof payload.sub === 'string' ? payload.sub : null;
+    if (!subject) throw AppError.unauthorized('Token missing subject');
 
-  const or: Record<string, string>[] = [{ authId: subject }];
-  if (/^[0-9a-fA-F]{24}$/.test(subject)) or.unshift({ _id: subject });
-  const user: UserDocument | null = await User.findOne({ $or: or });
-  if (!user) throw AppError.unauthorized('User not found');
-  if (user.isBanned) throw AppError.forbidden('This account has been banned');
+    const or: Record<string, string>[] = [{ authId: subject }];
+    if (/^[0-9a-fA-F]{24}$/.test(subject)) or.unshift({ _id: subject });
+    const user: UserDocument | null = await User.findOne({ $or: or });
+    if (!user) throw AppError.unauthorized('User not found');
+    if (user.isBanned) throw AppError.forbidden('This account has been banned');
 
-  req.user = user;
-  next();
-});
+    req.user = user;
+    next();
+  },
+);

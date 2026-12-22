@@ -1,6 +1,10 @@
 import mongoose from 'mongoose';
 import { AppError } from '../../shared/AppError.js';
-import { Notification, type NotificationDocument, type NotificationType } from './notification.model.js';
+import {
+  Notification,
+  type NotificationDocument,
+  type NotificationType,
+} from './notification.model.js';
 
 export interface CreateNotificationInput {
   userId: string;

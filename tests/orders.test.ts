@@ -94,20 +94,32 @@ describe('orders', () => {
       .send({ listingId: listing.id, shippingAddress: shipping });
     const orderId = created.body.data._id as string;
 
-    const strangerView = await request(app).get(`/api/v1/orders/${orderId}`).set(authHeader(stranger.token));
+    const strangerView = await request(app)
+      .get(`/api/v1/orders/${orderId}`)
+      .set(authHeader(stranger.token));
     expect(strangerView.status).toBe(403);
 
     // pending cannot ship or deliver
-    expect((await request(app).post(`/api/v1/orders/${orderId}/ship`).set(authHeader(seller.token))).status).toBe(400);
-    expect((await request(app).post(`/api/v1/orders/${orderId}/deliver`).set(authHeader(buyer.token))).status).toBe(400);
+    expect(
+      (await request(app).post(`/api/v1/orders/${orderId}/ship`).set(authHeader(seller.token)))
+        .status,
+    ).toBe(400);
+    expect(
+      (await request(app).post(`/api/v1/orders/${orderId}/deliver`).set(authHeader(buyer.token)))
+        .status,
+    ).toBe(400);
 
     await Order.findByIdAndUpdate(orderId, { status: 'confirmed', paymentStatus: 'paid' });
 
-    const shipped = await request(app).post(`/api/v1/orders/${orderId}/ship`).set(authHeader(seller.token));
+    const shipped = await request(app)
+      .post(`/api/v1/orders/${orderId}/ship`)
+      .set(authHeader(seller.token));
     expect(shipped.status).toBe(200);
     expect(shipped.body.data.status).toBe('shipped');
 
-    const delivered = await request(app).post(`/api/v1/orders/${orderId}/deliver`).set(authHeader(buyer.token));
+    const delivered = await request(app)
+      .post(`/api/v1/orders/${orderId}/deliver`)
+      .set(authHeader(buyer.token));
     expect(delivered.status).toBe(200);
     expect(delivered.body.data.status).toBe('delivered');
   });

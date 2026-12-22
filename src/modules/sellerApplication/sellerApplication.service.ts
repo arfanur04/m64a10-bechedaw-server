@@ -3,10 +3,7 @@ import { uploadPrivateDocument } from '../../config/cloudinary.js';
 import { AppError } from '../../shared/AppError.js';
 import { User } from '../user/user.model.js';
 import { createNotification } from '../notification/notification.service.js';
-import {
-  SellerApplication,
-  type SellerApplicationDocument,
-} from './sellerApplication.model.js';
+import { SellerApplication, type SellerApplicationDocument } from './sellerApplication.model.js';
 import type { CreateSellerApplicationInput } from './sellerApplication.validation.js';
 
 export async function applyForSeller(
@@ -40,9 +37,7 @@ export async function applyForSeller(
       role: 'seller',
       sellerStatus: 'pending',
       businessName: input.businessName,
-      ...(input.businessDescription
-        ? { businessDescription: input.businessDescription }
-        : {}),
+      ...(input.businessDescription ? { businessDescription: input.businessDescription } : {}),
     },
   });
 

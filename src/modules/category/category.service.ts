@@ -23,10 +23,14 @@ export async function updateCategory(
   id: string,
   input: UpdateCategoryInput,
 ): Promise<CategoryDocument> {
-  const category = await Category.findByIdAndUpdate(id, { $set: input }, {
-    returnDocument: 'after',
-    runValidators: true,
-  });
+  const category = await Category.findByIdAndUpdate(
+    id,
+    { $set: input },
+    {
+      returnDocument: 'after',
+      runValidators: true,
+    },
+  );
   if (!category) throw AppError.notFound('Category not found');
   return category;
 }
@@ -34,9 +38,7 @@ export async function updateCategory(
 /** Blocked while any listing references this category. */
 export async function deleteCategory(id: string): Promise<void> {
   const category = await getCategoryById(id);
-  const ListingModel = mongoose.models.Listing as
-    | Model<Record<string, unknown>>
-    | undefined;
+  const ListingModel = mongoose.models.Listing as Model<Record<string, unknown>> | undefined;
   if (ListingModel) {
     const count = await ListingModel.countDocuments({ categoryId: category._id });
     if (count > 0) {

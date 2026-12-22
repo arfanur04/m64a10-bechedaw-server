@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url';
 import app from './app.js';
 import { connectDb } from './config/db.js';
 import { env } from './config/env.js';
@@ -11,9 +12,14 @@ async function main(): Promise<void> {
   });
 }
 
-main().catch((err) => {
-  logger.error({ err }, 'Failed to start server');
-  process.exit(1);
-});
+const isRunDirectly =
+  typeof process.argv[1] === 'string' && import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (isRunDirectly) {
+  main().catch((err) => {
+    logger.error({ err }, 'Failed to start server');
+    process.exit(1);
+  });
+}
 
 export default app;

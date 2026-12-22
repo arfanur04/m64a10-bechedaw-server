@@ -35,7 +35,11 @@ export async function listUsers(query: Record<string, unknown>) {
 
 export async function setUserBanned(id: string, isBanned: boolean, adminId: string) {
   if (id === adminId) throw AppError.badRequest('You cannot ban yourself');
-  const user = await User.findByIdAndUpdate(id, { $set: { isBanned } }, { returnDocument: 'after' });
+  const user = await User.findByIdAndUpdate(
+    id,
+    { $set: { isBanned } },
+    { returnDocument: 'after' },
+  );
   if (!user) throw AppError.notFound('User not found');
   return user;
 }

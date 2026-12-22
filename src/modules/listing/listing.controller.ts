@@ -3,11 +3,7 @@ import { AppError } from '../../shared/AppError.js';
 import { asyncHandler } from '../../shared/asyncHandler.js';
 import { sendResponse } from '../../shared/sendResponse.js';
 import * as listingService from './listing.service.js';
-import type {
-  CreateListingInput,
-  ListingQuery,
-  UpdateListingInput,
-} from './listing.validation.js';
+import type { CreateListingInput, ListingQuery, UpdateListingInput } from './listing.validation.js';
 
 const requireUser = (req: Request) => {
   if (!req.user) throw AppError.unauthorized('Authentication required');
@@ -17,8 +13,16 @@ const requireUser = (req: Request) => {
 export const createListing = asyncHandler(async (req: Request, res: Response) => {
   const user = requireUser(req);
   const input = (req.validated?.body ?? req.body) as CreateListingInput;
-  const listing = await listingService.createListing(user.id, input, req.files as Express.Multer.File[] | undefined);
-  sendResponse(res, { statusCode: 201, message: 'Listing created (pending review)', data: listing });
+  const listing = await listingService.createListing(
+    user.id,
+    input,
+    req.files as Express.Multer.File[] | undefined,
+  );
+  sendResponse(res, {
+    statusCode: 201,
+    message: 'Listing created (pending review)',
+    data: listing,
+  });
 });
 
 export const getMyListings = asyncHandler(async (req: Request, res: Response) => {

@@ -35,7 +35,10 @@ describe('categories', () => {
 
   it('duplicate name returns 409', async () => {
     const admin = await createUser({ role: 'admin' });
-    await request(app).post('/api/v1/categories').set(authHeader(admin.token)).send({ name: 'Cars' });
+    await request(app)
+      .post('/api/v1/categories')
+      .set(authHeader(admin.token))
+      .send({ name: 'Cars' });
     const dup = await request(app)
       .post('/api/v1/categories')
       .set(authHeader(admin.token))

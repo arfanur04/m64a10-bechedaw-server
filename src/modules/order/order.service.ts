@@ -1,10 +1,6 @@
 import mongoose from 'mongoose';
 import { AppError } from '../../shared/AppError.js';
-import {
-  buildMeta,
-  parsePagination,
-  type PaginationMeta,
-} from '../../shared/pagination.js';
+import { buildMeta, parsePagination, type PaginationMeta } from '../../shared/pagination.js';
 import { Listing, type ListingDocument } from '../listing/listing.model.js';
 import { createNotification } from '../notification/notification.service.js';
 import { Order, type IOrder, type OrderDocument, type OrderStatus } from './order.model.js';
@@ -229,12 +225,10 @@ export async function requestRefund(
 export async function getReceipt(id: string, userId: string, isAdmin = false) {
   const order = await getOrderForUser(id, userId, isAdmin);
   const PaymentModel = mongoose.models.Payment as
-    | mongoose.Model<Record<string, unknown>>
-    | undefined;
+    mongoose.Model<Record<string, unknown>> | undefined;
   let payment: Record<string, unknown> | null = null;
   if (PaymentModel) {
-    payment =
-      (await PaymentModel.findOne({ orderId: order._id }).lean()) ?? null;
+    payment = (await PaymentModel.findOne({ orderId: order._id }).lean()) ?? null;
   }
   return {
     orderId: order.id,

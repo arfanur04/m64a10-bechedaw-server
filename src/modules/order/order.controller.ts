@@ -25,13 +25,21 @@ export const listOrders = asyncHandler(async (req: Request, res: Response) => {
 
 export const getOrder = asyncHandler(async (req: Request, res: Response) => {
   const user = requireUser(req);
-  const order = await orderService.getOrderForUser(req.params.id as string, user.id, user.role === 'admin');
+  const order = await orderService.getOrderForUser(
+    req.params.id as string,
+    user.id,
+    user.role === 'admin',
+  );
   sendResponse(res, { message: 'Order retrieved', data: order });
 });
 
 export const cancelOrder = asyncHandler(async (req: Request, res: Response) => {
   const user = requireUser(req);
-  const order = await orderService.cancelOrder(req.params.id as string, user.id, user.role === 'admin');
+  const order = await orderService.cancelOrder(
+    req.params.id as string,
+    user.id,
+    user.role === 'admin',
+  );
   sendResponse(res, { message: 'Order cancelled', data: order });
 });
 
@@ -47,12 +55,20 @@ export const deliverOrder = asyncHandler(async (req: Request, res: Response) => 
 
 export const requestRefund = asyncHandler(async (req: Request, res: Response) => {
   const { reason } = (req.validated?.body ?? {}) as { reason?: string };
-  const order = await orderService.requestRefund(req.params.id as string, requireUser(req).id, reason);
+  const order = await orderService.requestRefund(
+    req.params.id as string,
+    requireUser(req).id,
+    reason,
+  );
   sendResponse(res, { message: 'Refund requested', data: order });
 });
 
 export const getReceipt = asyncHandler(async (req: Request, res: Response) => {
   const user = requireUser(req);
-  const receipt = await orderService.getReceipt(req.params.id as string, user.id, user.role === 'admin');
+  const receipt = await orderService.getReceipt(
+    req.params.id as string,
+    user.id,
+    user.role === 'admin',
+  );
   sendResponse(res, { message: 'Receipt retrieved', data: receipt });
 });

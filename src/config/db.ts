@@ -15,9 +15,12 @@ const cache: DbCache = globalForDb.__bechedawDb ?? { conn: null, promise: null }
 globalForDb.__bechedawDb = cache;
 
 export async function connectDb(uri: string = env.MONGODB_URI): Promise<typeof mongoose> {
-  if (cache.conn && mongoose.connection.readyState === 1) return cache.conn;
+  if (mongoose.connection.readyState === 1) {
+    cache.conn = mongoose;
+    return mongoose;
+  }
   if (!cache.promise) {
-    cache.promise = mongoose.connect(uri, { maxPoolSize: 10 });
+    cache.promise = mongoose.connect(uri, { maxPoolSize: 10, serverSelectionTimeoutMS: 10_000 });
   }
   try {
     cache.conn = await cache.promise;

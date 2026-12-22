@@ -13,12 +13,12 @@ const requireUser = (req: Request) => {
 export const apply = asyncHandler(async (req: Request, res: Response) => {
   const user = requireUser(req);
   const input = (req.validated?.body ?? req.body) as CreateSellerApplicationInput;
-  const application = await sellerApplicationService.applyForSeller(
-    user.id,
-    input,
-    req.file,
-  );
-  sendResponse(res, { statusCode: 201, message: 'Seller application submitted', data: application });
+  const application = await sellerApplicationService.applyForSeller(user.id, input, req.file);
+  sendResponse(res, {
+    statusCode: 201,
+    message: 'Seller application submitted',
+    data: application,
+  });
 });
 
 export const listMine = asyncHandler(async (req: Request, res: Response) => {

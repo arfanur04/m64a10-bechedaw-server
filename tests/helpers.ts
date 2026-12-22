@@ -38,7 +38,7 @@ export async function teardownTestDb(): Promise<void> {
 }
 
 export async function resetDb(): Promise<void> {
-  const collections = await mongoose.connection.db?.collections() ?? [];
+  const collections = (await mongoose.connection.db?.collections()) ?? [];
   for (const c of collections) await c.deleteMany({});
 }
 

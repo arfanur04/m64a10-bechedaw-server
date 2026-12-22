@@ -44,7 +44,9 @@ describe('role guards', () => {
 
   it('pending seller is blocked by requireApprovedSeller', async () => {
     expect(await run(requireApprovedSeller, { role: 'seller', sellerStatus: 'pending' })).toBe(403);
-    expect(await run(requireApprovedSeller, { role: 'seller', sellerStatus: 'approved' })).toBe(200);
+    expect(await run(requireApprovedSeller, { role: 'seller', sellerStatus: 'approved' })).toBe(
+      200,
+    );
     expect(await run(requireApprovedSeller, { role: 'user', sellerStatus: 'none' })).toBe(403);
   });
 

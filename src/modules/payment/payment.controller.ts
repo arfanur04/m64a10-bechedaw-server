@@ -47,8 +47,7 @@ export const paymentCallback = asyncHandler(async (req: Request, res: Response) 
       orderId,
       stripeSessionId: session.id,
       amountTotal: session.amount_total,
-      paymentIntentId:
-        typeof session.payment_intent === 'string' ? session.payment_intent : null,
+      paymentIntentId: typeof session.payment_intent === 'string' ? session.payment_intent : null,
       paymentStatus: session.payment_status,
     });
   }

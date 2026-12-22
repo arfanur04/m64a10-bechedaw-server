@@ -103,7 +103,9 @@ export interface FulfillParams {
  * then in one transaction marks payment paid, order confirmed, listing sold.
  * Duplicate deliveries are no-ops.
  */
-export async function fulfillOrder(params: FulfillParams): Promise<{ order: OrderDocument; alreadyFulfilled: boolean }> {
+export async function fulfillOrder(
+  params: FulfillParams,
+): Promise<{ order: OrderDocument; alreadyFulfilled: boolean }> {
   if (params.paymentStatus && params.paymentStatus !== 'paid') {
     throw AppError.badRequest('Payment is not paid');
   }
@@ -142,7 +144,10 @@ export async function fulfillOrder(params: FulfillParams): Promise<{ order: Orde
         payment.stripePaymentIntentId = params.paymentIntentId;
         payment.transactionId = params.paymentIntentId;
       }
-      payment.gatewayResponse = { sessionId: params.stripeSessionId, amountTotal: params.amountTotal };
+      payment.gatewayResponse = {
+        sessionId: params.stripeSessionId,
+        amountTotal: params.amountTotal,
+      };
       await payment.save({ session });
 
       freshOrder.paymentStatus = 'paid';
@@ -211,9 +216,7 @@ export async function failOrder(orderId: string, reason: string): Promise<void> 
   }
 }
 
-export async function getPaymentForOrder(
-  orderId: string,
-): Promise<PaymentDocument | null> {
+export async function getPaymentForOrder(orderId: string): Promise<PaymentDocument | null> {
   return Payment.findOne({ orderId }).sort({ createdAt: -1 });
 }
 

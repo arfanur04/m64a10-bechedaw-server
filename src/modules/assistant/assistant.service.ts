@@ -36,10 +36,50 @@ const FAQ = `Bechedaw FAQ:
 - One review per delivered order. Sellers ship confirmed orders and buyers confirm delivery.`;
 
 const STOPWORDS = new Set([
-  'i', 'me', 'my', 'the', 'a', 'an', 'looking', 'for', 'find', 'show', 'please', 'want', 'need',
-  'buy', 'is', 'are', 'in', 'of', 'to', 'and', 'or', 'with', 'under', 'below', 'above', 'within',
-  'budget', 'price', 'under.', 'taka', 'bdt', 'something', 'anything', 'some', 'any', 'get', 'got',
-  'can', 'you', 'recommend', 'suggest', 'cheapest', 'cheap', 'best',
+  'i',
+  'me',
+  'my',
+  'the',
+  'a',
+  'an',
+  'looking',
+  'for',
+  'find',
+  'show',
+  'please',
+  'want',
+  'need',
+  'buy',
+  'is',
+  'are',
+  'in',
+  'of',
+  'to',
+  'and',
+  'or',
+  'with',
+  'under',
+  'below',
+  'above',
+  'within',
+  'budget',
+  'price',
+  'under.',
+  'taka',
+  'bdt',
+  'something',
+  'anything',
+  'some',
+  'any',
+  'get',
+  'got',
+  'can',
+  'you',
+  'recommend',
+  'suggest',
+  'cheapest',
+  'cheap',
+  'best',
 ]);
 
 interface ExtractedFilters {
@@ -68,9 +108,15 @@ async function extractFilters(message: string): Promise<ExtractedFilters> {
   for (const raw of numbers) {
     const amount = parseAmount(raw.trim());
     if (amount === null) continue;
-    if (/\b(under|below|less than|max|within|up to)\b/.test(lower) && filters.maxPrice === undefined) {
+    if (
+      /\b(under|below|less than|max|within|up to)\b/.test(lower) &&
+      filters.maxPrice === undefined
+    ) {
       filters.maxPrice = amount;
-    } else if (/\b(above|at least|more than|from)\b/.test(lower) && filters.minPrice === undefined) {
+    } else if (
+      /\b(above|at least|more than|from)\b/.test(lower) &&
+      filters.minPrice === undefined
+    ) {
       filters.minPrice = amount;
     }
     break;
@@ -135,7 +181,9 @@ async function findListings(filters: ExtractedFilters): Promise<SafeListing[]> {
     .populate('categoryId', 'name')
     .sort({ views: -1, createdAt: -1 })
     .limit(8);
-  return docs.map((d) => toSafeListing(d.toObject() as IListing & { categoryId?: { name?: string } }));
+  return docs.map((d) =>
+    toSafeListing(d.toObject() as IListing & { categoryId?: { name?: string } }),
+  );
 }
 
 function fallbackReply(listings: SafeListing[]): string {

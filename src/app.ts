@@ -2,6 +2,7 @@ import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
+import { connectDb } from './config/db.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { generalRateLimiter } from './middlewares/rateLimit.js';
@@ -25,13 +26,18 @@ app.use(
 app.use(pinoHttp({ logger }));
 app.use(generalRateLimiter);
 
+// Serverless (Vercel): ensure a cached DB connection exists per invocation.
+// In tests the harness connects Mongoose itself, so this is a no-op there.
+app.use((_req, _res, next) => {
+  if (env.NODE_ENV === 'test') return next();
+  connectDb()
+    .then(() => next())
+    .catch(next);
+});
+
 // Stripe webhook: raw body required for signature verification — must be
 // mounted BEFORE `express.json` (Phase 8).
-app.post(
-  '/api/v1/payments/webhook',
-  express.raw({ type: 'application/json' }),
-  paymentWebhook,
-);
+app.post('/api/v1/payments/webhook', express.raw({ type: 'application/json' }), paymentWebhook);
 
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));

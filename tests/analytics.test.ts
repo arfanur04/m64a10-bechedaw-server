@@ -68,7 +68,13 @@ async function seed() {
     reviewedAt: thisMonth,
   });
 
-  return { seller, buyer, admin, cat, monthKey: `${thisMonth.getFullYear()}-${String(thisMonth.getMonth() + 1).padStart(2, '0')}` };
+  return {
+    seller,
+    buyer,
+    admin,
+    cat,
+    monthKey: `${thisMonth.getFullYear()}-${String(thisMonth.getMonth() + 1).padStart(2, '0')}`,
+  };
 }
 
 describe('analytics', () => {
@@ -90,7 +96,9 @@ describe('analytics', () => {
     expect(res.body.data.totalViews).toBe(42);
 
     const pending = await createUser({ role: 'seller', sellerStatus: 'pending' });
-    const blocked = await request(app).get('/api/v1/analytics/seller').set(authHeader(pending.token));
+    const blocked = await request(app)
+      .get('/api/v1/analytics/seller')
+      .set(authHeader(pending.token));
     expect(blocked.status).toBe(403);
   });
 
@@ -100,8 +108,13 @@ describe('analytics', () => {
     expect(res.status).toBe(200);
     expect(res.body.data.totalRevenue).toBe(30000);
     expect(res.body.data.totalUsers).toBeGreaterThanOrEqual(4);
-    expect(res.body.data.monthlyRevenue.find((m: { month: string }) => m.month === monthKey)?.revenue).toBe(30000);
-    expect(res.body.data.applicationsByStatus.find((a: { status: string }) => a.status === 'approved')?.count).toBe(1);
+    expect(
+      res.body.data.monthlyRevenue.find((m: { month: string }) => m.month === monthKey)?.revenue,
+    ).toBe(30000);
+    expect(
+      res.body.data.applicationsByStatus.find((a: { status: string }) => a.status === 'approved')
+        ?.count,
+    ).toBe(1);
     expect(res.body.data.popularCategories[0].category).toBe('Phones');
   });
 

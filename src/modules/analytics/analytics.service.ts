@@ -47,7 +47,11 @@ async function monthlyCount(
 
 export async function getBuyerAnalytics(userId: string) {
   const [byStatus, revenue, trend, reviewsGiven, me] = await Promise.all([
-    Order.aggregate([{ $match: { buyerId: userId } }, { $group: { _id: '$status', count: { $sum: 1 } } }, { $project: { _id: 0, status: '$_id', count: 1 } }]),
+    Order.aggregate([
+      { $match: { buyerId: userId } },
+      { $group: { _id: '$status', count: { $sum: 1 } } },
+      { $project: { _id: 0, status: '$_id', count: 1 } },
+    ]),
     Order.aggregate<{ total: number }>([
       { $match: { buyerId: userId, paymentStatus: 'paid' } },
       { $group: { _id: null, total: { $sum: '$amount' } } },
@@ -136,13 +140,19 @@ export async function getAdminAnalytics() {
     popularCategories,
     paymentTotals,
   ] = await Promise.all([
-    User.aggregate([{ $group: { _id: '$role', count: { $sum: 1 } } }, { $project: { _id: 0, role: '$_id', count: 1 } }]),
+    User.aggregate([
+      { $group: { _id: '$role', count: { $sum: 1 } } },
+      { $project: { _id: 0, role: '$_id', count: 1 } },
+    ]),
     Listing.aggregate([
       { $match: { isDeleted: false } },
       { $group: { _id: '$status', count: { $sum: 1 } } },
       { $project: { _id: 0, status: '$_id', count: 1 } },
     ]),
-    Order.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }, { $project: { _id: 0, status: '$_id', count: 1 } }]),
+    Order.aggregate([
+      { $group: { _id: '$status', count: { $sum: 1 } } },
+      { $project: { _id: 0, status: '$_id', count: 1 } },
+    ]),
     Order.aggregate<{ revenue: number }>([
       { $match: { paymentStatus: 'paid' } },
       { $group: { _id: null, revenue: { $sum: '$amount' } } },

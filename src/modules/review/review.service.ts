@@ -1,10 +1,6 @@
 import mongoose from 'mongoose';
 import { AppError } from '../../shared/AppError.js';
-import {
-  buildMeta,
-  parsePagination,
-  type PaginationMeta,
-} from '../../shared/pagination.js';
+import { buildMeta, parsePagination, type PaginationMeta } from '../../shared/pagination.js';
 import { createNotification } from '../notification/notification.service.js';
 import { Order } from '../order/order.model.js';
 import { Review, type ReviewDocument } from './review.model.js';

@@ -16,7 +16,11 @@ export const listUsers = asyncHandler(async (req: Request, res: Response) => {
 
 export const banUser = asyncHandler(async (req: Request, res: Response) => {
   const { isBanned } = (req.validated?.body ?? req.body) as { isBanned: boolean };
-  const user = await adminService.setUserBanned(req.params.id as string, isBanned, requireAdmin(req).id);
+  const user = await adminService.setUserBanned(
+    req.params.id as string,
+    isBanned,
+    requireAdmin(req).id,
+  );
   sendResponse(res, { message: isBanned ? 'User banned' : 'User unbanned', data: user });
 });
 
@@ -48,7 +52,9 @@ export const listListings = asyncHandler(async (req: Request, res: Response) => 
 });
 
 export const setListingStatus = asyncHandler(async (req: Request, res: Response) => {
-  const { status } = (req.validated?.body ?? req.body) as { status: 'pending' | 'active' | 'rejected' };
+  const { status } = (req.validated?.body ?? req.body) as {
+    status: 'pending' | 'active' | 'rejected';
+  };
   if (status === 'pending') throw AppError.badRequest('Cannot set listing back to pending');
   const listing = await adminService.adminSetListingStatus(req.params.id as string, status);
   sendResponse(res, { message: 'Listing status updated', data: listing });

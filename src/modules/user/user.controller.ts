@@ -34,6 +34,9 @@ export const addWishlist = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const removeWishlist = asyncHandler(async (req: Request, res: Response) => {
-  const user = await userService.removeFromWishlist(requireUser(req).id, req.params.listingId as string);
+  const user = await userService.removeFromWishlist(
+    requireUser(req).id,
+    req.params.listingId as string,
+  );
   sendResponse(res, { message: 'Removed from wishlist', data: user.wishlist });
 });

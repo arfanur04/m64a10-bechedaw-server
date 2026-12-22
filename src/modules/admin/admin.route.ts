@@ -29,7 +29,11 @@ router.patch(
 );
 
 router.get('/listings', listValidate, controller.listListings);
-router.patch('/listings/:id/status', validate({ body: listingStatusSchema }), controller.setListingStatus);
+router.patch(
+  '/listings/:id/status',
+  validate({ body: listingStatusSchema }),
+  controller.setListingStatus,
+);
 router.patch('/listings/:id/featured', validate({ body: featuredSchema }), controller.setFeatured);
 router.delete('/listings/:id', controller.removeListing);
 

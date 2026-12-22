@@ -101,7 +101,9 @@ describe('notifications', () => {
     expect(list.status).toBe(200);
     expect(list.body.data).toHaveLength(1);
 
-    const count = await request(app).get('/api/v1/notifications/unread-count').set(authHeader(seller.token));
+    const count = await request(app)
+      .get('/api/v1/notifications/unread-count')
+      .set(authHeader(seller.token));
     expect(count.body.data.count).toBe(1);
 
     const strangerMark = await request(app)

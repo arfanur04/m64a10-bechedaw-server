@@ -1,18 +1,10 @@
 import mongoose, { type Model } from 'mongoose';
 import { uploadImage } from '../../config/cloudinary.js';
 import { AppError } from '../../shared/AppError.js';
-import {
-  buildMeta,
-  parsePagination,
-  type PaginationMeta,
-} from '../../shared/pagination.js';
+import { buildMeta, parsePagination, type PaginationMeta } from '../../shared/pagination.js';
 import { createNotification } from '../notification/notification.service.js';
 import { Listing, type ListingDocument } from './listing.model.js';
-import type {
-  CreateListingInput,
-  ListingQuery,
-  UpdateListingInput,
-} from './listing.validation.js';
+import type { CreateListingInput, ListingQuery, UpdateListingInput } from './listing.validation.js';
 
 const escapeRegex = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -130,9 +122,7 @@ export interface PublicListResult {
   meta: PaginationMeta;
 }
 
-export async function listPublicListings(
-  query: ListingQuery,
-): Promise<PublicListResult> {
+export async function listPublicListings(query: ListingQuery): Promise<PublicListResult> {
   const filter: Record<string, unknown> = { status: 'active', isDeleted: false };
 
   const searchTerm = query.search ?? query.q;
@@ -144,8 +134,7 @@ export async function listPublicListings(
   if (query.category && !query.categoryId) {
     // Resolve a category *name* filter to its id (no match → empty result set).
     const CategoryModel = mongoose.models.Category as
-      | Model<{ _id: mongoose.Types.ObjectId; name: string }>
-      | undefined;
+      Model<{ _id: mongoose.Types.ObjectId; name: string }> | undefined;
     if (CategoryModel) {
       const cat = await CategoryModel.findOne({
         name: new RegExp(`^${escapeRegex(query.category)}$`, 'i'),
@@ -172,9 +161,7 @@ export async function listPublicListings(
           ? { views: -1, createdAt: -1 }
           : { createdAt: -1 };
 
-  const { page, limit, skip } = parsePagination(
-    query as unknown as Record<string, unknown>,
-  );
+  const { page, limit, skip } = parsePagination(query as unknown as Record<string, unknown>);
   const [data, total] = await Promise.all([
     Listing.find(filter)
       .populate('categoryId', 'name image')

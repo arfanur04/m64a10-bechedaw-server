@@ -26,7 +26,11 @@ afterAll(async () => {
 beforeEach(resetDb);
 
 async function seedListings() {
-  const seller = await createUser({ role: 'seller', sellerStatus: 'approved', phone: 'SECRET-PHONE' });
+  const seller = await createUser({
+    role: 'seller',
+    sellerStatus: 'approved',
+    phone: 'SECRET-PHONE',
+  });
   const cat = await Category.create({ name: 'Phones' });
   const active = await Listing.create({
     title: 'iPhone 12',

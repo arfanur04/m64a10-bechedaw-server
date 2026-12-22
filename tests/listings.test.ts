@@ -30,13 +30,19 @@ const payload = () => ({
 describe('listings CRUD + guards', () => {
   it('pending seller is blocked from creating (403)', async () => {
     const pending = await createUser({ role: 'seller', sellerStatus: 'pending' });
-    const res = await request(app).post('/api/v1/listings').set(authHeader(pending.token)).send(payload());
+    const res = await request(app)
+      .post('/api/v1/listings')
+      .set(authHeader(pending.token))
+      .send(payload());
     expect(res.status).toBe(403);
   });
 
   it('buyer is blocked from creating (403)', async () => {
     const buyer = await createUser({ role: 'user' });
-    const res = await request(app).post('/api/v1/listings').set(authHeader(buyer.token)).send(payload());
+    const res = await request(app)
+      .post('/api/v1/listings')
+      .set(authHeader(buyer.token))
+      .send(payload());
     expect(res.status).toBe(403);
   });
 
@@ -54,7 +60,10 @@ describe('listings CRUD + guards', () => {
 
   it('public list shows only active; detail increments views', async () => {
     const seller = await createUser({ role: 'seller', sellerStatus: 'approved' });
-    const created = await request(app).post('/api/v1/listings').set(authHeader(seller.token)).send(payload());
+    const created = await request(app)
+      .post('/api/v1/listings')
+      .set(authHeader(seller.token))
+      .send(payload());
     const id = created.body.data._id as string;
 
     let list = await request(app).get('/api/v1/listings');
@@ -74,7 +83,10 @@ describe('listings CRUD + guards', () => {
   it('only the owner can update/delete (ownership)', async () => {
     const owner = await createUser({ role: 'seller', sellerStatus: 'approved' });
     const other = await createUser({ role: 'seller', sellerStatus: 'approved' });
-    const created = await request(app).post('/api/v1/listings').set(authHeader(owner.token)).send(payload());
+    const created = await request(app)
+      .post('/api/v1/listings')
+      .set(authHeader(owner.token))
+      .send(payload());
     const id = created.body.data._id as string;
 
     const upd = await request(app)
@@ -96,7 +108,9 @@ describe('listings CRUD + guards', () => {
     const admin = await createUser({ role: 'admin' });
     const seller = await createUser({ role: 'seller', sellerStatus: 'approved' });
     await request(app).post('/api/v1/listings').set(authHeader(seller.token)).send(payload());
-    const res = await request(app).delete(`/api/v1/categories/${categoryId}`).set(authHeader(admin.token));
+    const res = await request(app)
+      .delete(`/api/v1/categories/${categoryId}`)
+      .set(authHeader(admin.token));
     expect(res.status).toBe(400);
   });
 });

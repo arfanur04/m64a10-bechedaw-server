@@ -38,8 +38,7 @@ export async function onboardAsSeller(
   user.role = 'seller';
   if (user.sellerStatus !== 'approved') user.sellerStatus = 'pending';
   if (input.businessName !== undefined) user.businessName = input.businessName;
-  if (input.businessDescription !== undefined)
-    user.businessDescription = input.businessDescription;
+  if (input.businessDescription !== undefined) user.businessDescription = input.businessDescription;
   if (input.phone !== undefined) user.phone = input.phone;
   if (input.address !== undefined) user.address = input.address;
   await user.save();
@@ -47,8 +46,7 @@ export async function onboardAsSeller(
 }
 
 export async function addToWishlist(userId: string, listingId: string): Promise<UserDocument> {
-  if (!mongoose.Types.ObjectId.isValid(listingId))
-    throw AppError.badRequest('Invalid listing id');
+  if (!mongoose.Types.ObjectId.isValid(listingId)) throw AppError.badRequest('Invalid listing id');
   const user = await User.findByIdAndUpdate(
     userId,
     { $addToSet: { wishlist: new mongoose.Types.ObjectId(listingId) } },
@@ -58,10 +56,7 @@ export async function addToWishlist(userId: string, listingId: string): Promise<
   return user;
 }
 
-export async function removeFromWishlist(
-  userId: string,
-  listingId: string,
-): Promise<UserDocument> {
+export async function removeFromWishlist(userId: string, listingId: string): Promise<UserDocument> {
   const user = await User.findByIdAndUpdate(
     userId,
     { $pull: { wishlist: listingId } },

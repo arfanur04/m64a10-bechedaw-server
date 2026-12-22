@@ -23,12 +23,12 @@ export const validate =
         req.body = validated.body;
       }
       if (schemas.query) {
+        // Express 5 exposes `req.query` as a getter — do not assign to it;
+        // controllers read the parsed value from `req.validated.query`.
         validated.query = schemas.query.parse(req.query);
-        req.query = validated.query as typeof req.query;
       }
       if (schemas.params) {
         validated.params = schemas.params.parse(req.params);
-        req.params = validated.params as typeof req.params;
       }
       req.validated = validated;
       next();

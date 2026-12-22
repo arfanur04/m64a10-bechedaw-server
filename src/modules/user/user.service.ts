@@ -1,1 +1,72 @@
-import mongoose from 'mongoose';import { AppError } from '../../shared/AppError.js';import { User, type UserDocument } from './user.model.js';import type { OnboardingInput, UpdateProfileInput } from './user.validation.js';export async function getProfile(userId: string): Promise<UserDocument> {  const user = await User.findById(userId);  if (!user) throw AppError.notFound('User not found');  return user;}/** Only whitelisted fields (validation strips role/sellerStatus/isBanned). */export async function updateProfile(  userId: string,  input: UpdateProfileInput,): Promise<UserDocument> {  const user = await User.findByIdAndUpdate(userId, { $set: input }, { returnDocument: 'after', runValidators: true });  if (!user) throw AppError.notFound('User not found');  return user;}/** * "Sell" onboarding: a buyer who picked Sell at signup becomes a pending * seller. This can NEVER grant admin — role input is ignored by validation * and we explicitly set `seller` + `pending` here, unless already admin. */export async function onboardAsSeller(  user: UserDocument,  input: OnboardingInput,): Promise<UserDocument> {  if (user.role === 'admin') return user;  user.role = 'seller';  if (user.sellerStatus !== 'approved') user.sellerStatus = 'pending';  if (input.businessName !== undefined) user.businessName = input.businessName;  if (input.businessDescription !== undefined)    user.businessDescription = input.businessDescription;  if (input.phone !== undefined) user.phone = input.phone;  if (input.address !== undefined) user.address = input.address;  await user.save();  return user;}export async function addToWishlist(userId: string, listingId: string): Promise<UserDocument> {  if (!mongoose.Types.ObjectId.isValid(listingId)) throw AppError.badRequest('Invalid listing id');  const user = await User.findByIdAndUpdate(    userId,    { $addToSet: { wishlist: new mongoose.Types.ObjectId(listingId) } },    { returnDocument: 'after' },  );  if (!user) throw AppError.notFound('User not found');  return user;}export async function removeFromWishlist(  userId: string,  listingId: string,): Promise<UserDocument> {  const user = await User.findByIdAndUpdate(    userId,    { $pull: { wishlist: listingId } },    { returnDocument: 'after' },  );  if (!user) throw AppError.notFound('User not found');  return user;}
+import mongoose from 'mongoose';
+import { AppError } from '../../shared/AppError.js';
+import { User, type UserDocument } from './user.model.js';
+import type { OnboardingInput, UpdateProfileInput } from './user.validation.js';
+// Register the Listing model so `populate('wishlist')` resolves.
+import '../listing/listing.model.js';
+
+export async function getProfile(userId: string): Promise<UserDocument> {
+  const user = await User.findById(userId).populate('wishlist');
+  if (!user) throw AppError.notFound('User not found');
+  return user;
+}
+
+/** Only whitelisted fields (validation strips role/sellerStatus/isBanned). */
+export async function updateProfile(
+  userId: string,
+  input: UpdateProfileInput,
+): Promise<UserDocument> {
+  const user = await User.findByIdAndUpdate(
+    userId,
+    { $set: input },
+    { returnDocument: 'after', runValidators: true },
+  );
+  if (!user) throw AppError.notFound('User not found');
+  return user;
+}
+
+/**
+ * "Sell" onboarding: a buyer who picked Sell at signup becomes a pending
+ * seller. This can NEVER grant admin — role input is ignored by validation
+ * and we explicitly set `seller` + `pending` here, unless already admin.
+ */
+export async function onboardAsSeller(
+  user: UserDocument,
+  input: OnboardingInput,
+): Promise<UserDocument> {
+  if (user.role === 'admin') return user;
+  user.role = 'seller';
+  if (user.sellerStatus !== 'approved') user.sellerStatus = 'pending';
+  if (input.businessName !== undefined) user.businessName = input.businessName;
+  if (input.businessDescription !== undefined)
+    user.businessDescription = input.businessDescription;
+  if (input.phone !== undefined) user.phone = input.phone;
+  if (input.address !== undefined) user.address = input.address;
+  await user.save();
+  return user;
+}
+
+export async function addToWishlist(userId: string, listingId: string): Promise<UserDocument> {
+  if (!mongoose.Types.ObjectId.isValid(listingId))
+    throw AppError.badRequest('Invalid listing id');
+  const user = await User.findByIdAndUpdate(
+    userId,
+    { $addToSet: { wishlist: new mongoose.Types.ObjectId(listingId) } },
+    { returnDocument: 'after' },
+  ).populate('wishlist');
+  if (!user) throw AppError.notFound('User not found');
+  return user;
+}
+
+export async function removeFromWishlist(
+  userId: string,
+  listingId: string,
+): Promise<UserDocument> {
+  const user = await User.findByIdAndUpdate(
+    userId,
+    { $pull: { wishlist: listingId } },
+    { returnDocument: 'after' },
+  ).populate('wishlist');
+  if (!user) throw AppError.notFound('User not found');
+  return user;
+}

@@ -3,12 +3,14 @@ import { sendResponse } from './shared/sendResponse.js';
 import userRouter from './modules/user/user.route.js';
 import categoryRouter from './modules/category/category.route.js';
 import sellerApplicationRouter from './modules/sellerApplication/sellerApplication.route.js';
+import listingRouter from './modules/listing/listing.route.js';
 
 const router = Router();
 
 router.use('/users', userRouter);
 router.use('/categories', categoryRouter);
 router.use('/seller-applications', sellerApplicationRouter);
+router.use('/listings', listingRouter);
 
 router.get('/health', (_req, res) => {
   sendResponse(res, { message: 'Bechedaw API is healthy', data: { status: 'ok' } });

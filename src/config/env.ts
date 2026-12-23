@@ -6,7 +6,9 @@ config();
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(5000),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  MONGODB_URI: z.string().min(1).default('mongodb://127.0.0.1:27017/bechedaw'),
+  MONGODB_URI: z.string().min(1).default('mongodb://127.0.0.1:27017/m64a10-bechedaw'),
+  /** Database name — the Next.js client reads the same variable so both apps share one DB. */
+  MONGODB_DB: z.string().min(1).default('m64a10-bechedaw'),
   CLIENT_URL: z.string().url().default('http://localhost:3000'),
   BETTER_AUTH_URL: z.string().url().default('http://localhost:3000'),
   BETTER_AUTH_JWKS_URL: z.string().url().optional(),

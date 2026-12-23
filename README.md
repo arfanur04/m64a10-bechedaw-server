@@ -44,7 +44,7 @@ import { jwt } from 'better-auth/plugins';
 import { MongoClient } from 'mongodb';
 
 const client = new MongoClient(process.env.MONGODB_URI!);
-const db = client.db('bechedaw');
+const db = client.db(process.env.MONGODB_DB ?? 'm64a10-bechedaw'); // same MONGODB_DB as this server's env
 
 export const auth = betterAuth({
   database: mongodbAdapter(db),
@@ -88,6 +88,8 @@ cp .env.example .env   # fill in real values; never commit .env
 npm run seed           # categories + demo listings; sets demo roles by email
 npm run dev            # http://localhost:5000/api/v1/health
 ```
+
+Set `MONGODB_DB=m64a10-bechedaw` (same value as the Next.js client’s env) — the client’s Better Auth runs against this database, and this server reads the same `users` collection, so both apps must agree on the name.
 
 Stripe test mode: point a webhook endpoint at `https://<your-domain>/api/v1/payments/webhook` (events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired`, `payment_intent.payment_failed`) or use the Stripe CLI locally (`stripe listen --forward-to localhost:5000/api/v1/payments/webhook`). Test card: `4242 4242 4242 4242`.
 

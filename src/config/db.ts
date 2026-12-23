@@ -20,7 +20,11 @@ export async function connectDb(uri: string = env.MONGODB_URI): Promise<typeof m
     return mongoose;
   }
   if (!cache.promise) {
-    cache.promise = mongoose.connect(uri, { maxPoolSize: 10, serverSelectionTimeoutMS: 10_000 });
+    cache.promise = mongoose.connect(uri, {
+      dbName: env.MONGODB_DB,
+      maxPoolSize: 10,
+      serverSelectionTimeoutMS: 10_000,
+    });
   }
   try {
     cache.conn = await cache.promise;

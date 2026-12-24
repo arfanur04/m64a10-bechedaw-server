@@ -21,18 +21,6 @@ Backend API for **Bechedaw.com**, a marketplace for pre-owned goods in Banglades
 
 Responses: `{ success, message, data, meta? }`. Errors: `{ success: false, message, errors? }`.
 
-## Test credentials (register via Better Auth first)
-
-Accounts are **registered in the Next.js app through Better Auth**; then `npm run seed` sets their roles by email. Suggested demo credentials to use at signup:
-
-| Role   | Email                                        | Password (set at signup) |
-| ------ | -------------------------------------------- | ------------------------ |
-| Admin  | `admin@bechedaw.com` (or your `ADMIN_EMAIL`) | `Demo@1234`              |
-| Seller | `seller@bechedaw.com`                        | `Demo@1234`              |
-| Buyer  | `buyer@bechedaw.com`                         | `Demo@1234`              |
-
-The seed can also create the demo user documents directly when they do not exist yet (useful for inspecting seeded data), but in a real deployment register via Better Auth first, then run the seed.
-
 ## Better Auth frontend settings (required)
 
 In the Next.js app's `auth.ts`:

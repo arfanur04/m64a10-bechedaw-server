@@ -2,8 +2,10 @@
 
 Backend API for **Bechedaw.com**, a marketplace for pre-owned goods in Bangladesh (currency: **BDT**). The frontend is a separate Next.js app that runs **Better Auth**; this server verifies Better Auth JWTs via JWKS and owns all marketplace data in MongoDB.
 
-- **Live URL:** _TODO — set after the first Vercel deployment (the deployed URL of this service)._
-- **Base path:** `/api/v1` · Health: `GET /api/v1/health`
+- **Live Client API:**  — <https://m64a10-bechedaw-client.vercel.app>
+- **Live Server API:**  — <https://m64a10-bechedaw-server.vercel.app/api/v1>
+- **Client repo:**  — <https://github.com/arfanur04/m64a10-bechedaw-client>
+- **Server repo:**  — <https://github.com/arfanur04/m64a10-bechedaw-server>
 
 ## Features
 

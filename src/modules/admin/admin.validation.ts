@@ -7,7 +7,7 @@ export const setRoleSchema = z.object({
 });
 
 export const reviewApplicationSchema = z.object({
-  decision: z.enum(['approved', 'rejected']),
+  decision: z.enum(['approved', 'rejected', 'pending']),
 });
 
 export const listingStatusSchema = z.object({

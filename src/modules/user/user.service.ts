@@ -56,6 +56,7 @@ export async function onboardAsSeller(
           ? { businessDescription: input.businessDescription ?? user.businessDescription }
           : {}),
         status: 'pending',
+        source: 'register',
       });
     }
     user.role = 'seller';

@@ -10,6 +10,8 @@ export interface ISellerApplication {
   nidOrDocument?: string;
   nidPublicId?: string;
   status: ApplicationStatus;
+  /** How the application was created: Sell choice at registration vs buyer form. Old records may not have it. */
+  source?: 'register' | 'apply';
   reviewedBy?: string;
   reviewedAt?: Date;
   /** Soft delete (admin): record is kept, excluded from all lists. */
@@ -34,6 +36,8 @@ const sellerApplicationSchema = new Schema<ISellerApplication>(
       default: 'pending',
       index: true,
     },
+    // No default: legacy records have no source and must be inferred, not assumed 'apply'.
+    source: { type: String, enum: ['register', 'apply'] },
     reviewedBy: { type: String, ref: 'User' },
     reviewedAt: { type: Date },
     deletedAt: { type: Date },

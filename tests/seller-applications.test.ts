@@ -22,6 +22,7 @@ describe('seller applications', () => {
       .send({ businessName: 'Rahim Traders', businessDescription: 'Used electronics' });
     expect(res.status).toBe(201);
     expect(res.body.data.status).toBe('pending');
+    expect(res.body.data.source).toBe('apply');
 
     const dbUser = await User.findById(user.id);
     expect(dbUser?.role).toBe('user');
@@ -265,6 +266,7 @@ describe('seller role lifecycle + seller API enforcement', () => {
     const application = await SellerApplication.findOne({ userId: user.id, status: 'pending' });
     expect(application).not.toBeNull();
     expect(application?.businessName).toBe('Onboard Biz');
+    expect(application?.source).toBe('register');
   });
 
   it('pending applicant (role=user) is blocked from seller APIs', async () => {
@@ -309,5 +311,149 @@ describe('seller role lifecycle + seller API enforcement', () => {
     const dbUser = await User.findById(user.id);
     expect(dbUser?.role).toBe('user');
     expect(dbUser?.sellerStatus).toBe('pending');
+  });
+});
+
+describe('reopening applications (decision=pending)', () => {
+  const reviewPending = (adminToken: string, id: string) =>
+    request(app)
+      .patch(`/api/v1/admin/seller-applications/${id}/review`)
+      .set(authHeader(adminToken))
+      .send({ decision: 'pending' });
+
+  const makeListing = async (sellerId: string, status: 'active' | 'pending' = 'active') => {
+    const cat = (await Category.findOne({ name: 'Electronics' })) ?? (await Category.create({ name: 'Electronics' }));
+    return Listing.create({
+      title: 'Reopen Item',
+      description: 'Test listing',
+      price: 1000,
+      categoryId: cat.id,
+      condition: 'used',
+      location: 'Dhaka',
+      sellerId,
+      status,
+    });
+  };
+
+  it('reopen approved apply-source: pending, review stamps cleared, role=user, listings hidden, notified', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const seller = await createUser({ role: 'seller', sellerStatus: 'approved' });
+    const appDoc = await SellerApplication.create({
+      userId: seller.id,
+      businessName: 'Reopen Biz',
+      status: 'approved',
+      source: 'apply',
+      reviewedBy: admin.id,
+      reviewedAt: new Date(),
+    });
+    const listing = await makeListing(seller.id);
+
+    const res = await reviewPending(admin.token, appDoc.id);
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe('pending');
+
+    const kept = await SellerApplication.findById(appDoc.id);
+    expect(kept?.reviewedBy).toBeUndefined();
+    expect(kept?.reviewedAt).toBeUndefined();
+    const dbUser = await User.findById(seller.id);
+    expect(dbUser?.role).toBe('user');
+    expect(dbUser?.sellerStatus).toBe('pending');
+    expect((await Listing.findById(listing.id))?.status).toBe('rejected');
+    const notification = await Notification.findOne({ userId: seller.id, type: 'application_decision' });
+    expect(notification?.message).toContain('reopened');
+  });
+
+  it('reopen approved register-source: role stays seller with sellerStatus=pending', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const seller = await createUser({ role: 'seller', sellerStatus: 'approved' });
+    const appDoc = await SellerApplication.create({
+      userId: seller.id,
+      businessName: 'Register Biz',
+      status: 'approved',
+      source: 'register',
+      reviewedBy: admin.id,
+      reviewedAt: new Date(),
+    });
+
+    const res = await reviewPending(admin.token, appDoc.id);
+    expect(res.status).toBe(200);
+    const dbUser = await User.findById(seller.id);
+    expect(dbUser?.role).toBe('seller');
+    expect(dbUser?.sellerStatus).toBe('pending');
+  });
+
+  it('missing source is inferred: with NID -> apply (user), without NID -> register (seller)', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const noNidSeller = await createUser({ role: 'seller', sellerStatus: 'approved' });
+    const nidSeller = await createUser({ role: 'seller', sellerStatus: 'approved' });
+    const insertLegacy = async (userId: string, nidPublicId?: string) => {
+      const now = new Date();
+      const { insertedId } = await SellerApplication.collection.insertOne({
+        userId,
+        businessName: 'Legacy Biz',
+        status: 'approved',
+        reviewedBy: admin.id,
+        reviewedAt: now,
+        ...(nidPublicId ? { nidPublicId } : {}),
+        createdAt: now,
+        updatedAt: now,
+      });
+      return insertedId;
+    };
+    const noNidApp = await insertLegacy(noNidSeller.id);
+    const nidApp = await insertLegacy(nidSeller.id, 'bechedaw/nid/doc1');
+
+    expect((await reviewPending(admin.token, String(noNidApp))).status).toBe(200);
+    expect((await reviewPending(admin.token, String(nidApp))).status).toBe(200);
+    expect((await User.findById(noNidSeller.id))?.role).toBe('seller');
+    expect((await User.findById(nidSeller.id))?.role).toBe('user');
+  });
+
+  it('reopen is blocked when another pending or approved application exists', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const seller = await createUser({ role: 'seller', sellerStatus: 'approved' });
+    await SellerApplication.create({ userId: seller.id, businessName: 'Current Biz', status: 'approved', source: 'apply' });
+    const oldRejected = await SellerApplication.create({
+      userId: seller.id,
+      businessName: 'Old Biz',
+      status: 'rejected',
+      source: 'apply',
+    });
+
+    const res = await reviewPending(admin.token, oldRejected.id);
+    expect(res.status).toBe(409);
+    expect((await SellerApplication.findById(oldRejected.id))?.status).toBe('rejected');
+  });
+
+  it('reopen approved with open paid orders is blocked and changes nothing', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const seller = await createUser({ role: 'seller', sellerStatus: 'approved' });
+    const buyer = await createUser();
+    const appDoc = await SellerApplication.create({
+      userId: seller.id,
+      businessName: 'Blocked Biz',
+      status: 'approved',
+      source: 'apply',
+      reviewedBy: admin.id,
+      reviewedAt: new Date(),
+    });
+    const listing = await makeListing(seller.id);
+    await Order.create({
+      buyerId: buyer.id,
+      sellerId: seller.id,
+      listingId: listing._id,
+      listingSnapshot: { title: 'Reopen Item' },
+      amount: 1000,
+      status: 'shipped',
+      paymentStatus: 'paid',
+      shippingAddress: 'Dhaka',
+      statusHistory: [],
+    });
+
+    const res = await reviewPending(admin.token, appDoc.id);
+    expect(res.status).toBe(400);
+    expect(res.body.message).toContain('not yet delivered or refunded');
+    expect((await SellerApplication.findById(appDoc.id))?.status).toBe('approved');
+    expect((await User.findById(seller.id))?.role).toBe('seller');
   });
 });

@@ -43,7 +43,7 @@ export const listApplications = asyncHandler(async (req: Request, res: Response)
 });
 
 export const reviewApplication = asyncHandler(async (req: Request, res: Response) => {
-  const { decision } = (req.validated?.body ?? req.body) as { decision: 'approved' | 'rejected' };
+  const { decision } = (req.validated?.body ?? req.body) as { decision: 'approved' | 'rejected' | 'pending' };
   const application = await adminService.reviewApplication(
     req.params.id as string,
     decision,

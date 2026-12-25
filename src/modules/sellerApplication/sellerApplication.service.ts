@@ -36,6 +36,7 @@ export async function applyForSeller(
     ...(nidOrDocument ? { nidOrDocument } : {}),
     ...(nidPublicId ? { nidPublicId } : {}),
     status: 'pending',
+    source: 'apply',
   });
 
   // Applying does NOT change the role — only an admin approval promotes to seller.
@@ -101,20 +102,68 @@ async function hideSellerListings(userId: string): Promise<void> {
 }
 
 /**
+ * Effective source of an application. Records created before the `source`
+ * field existed have none: an NID document means it came through the
+ * Become-a-Seller form ('apply'); without one it is treated as a
+ * registration ("Sell") application ('register') — never assume 'apply'.
+ */
+export function applicationSource(application: SellerApplicationDocument): 'register' | 'apply' {
+  if (application.source === 'register' || application.source === 'apply') return application.source;
+  return application.nidOrDocument || application.nidPublicId ? 'apply' : 'register';
+}
+
+/**
  * Admin decision — may change an earlier decision on any non-deleted application.
  * Approve: role=seller + sellerStatus=approved. Reject: role=user + sellerStatus=rejected
- * (application kept). Re-approving never auto-restores hidden listings.
+ * (application kept). Pending (reopen): clears the review stamps, sellerStatus=pending,
+ * role=seller only for register-source applications. Re-approving never auto-restores
+ * hidden listings.
  */
 export async function reviewApplication(
   id: string,
-  decision: 'approved' | 'rejected',
+  decision: 'approved' | 'rejected' | 'pending',
   reviewedBy: string,
 ): Promise<SellerApplicationDocument> {
   const application = await SellerApplication.findById(id);
   if (!application || application.deletedAt) throw AppError.notFound('Application not found');
 
   const wasApproved = application.status === 'approved';
-  if (decision === 'rejected' && wasApproved) await assertNoOpenPaidOrders(application.userId);
+  // Reopening an old application is blocked when the user already has another
+  // pending or approved application.
+  if (decision === 'pending') {
+    const other = await SellerApplication.countDocuments({
+      userId: application.userId,
+      _id: { $ne: application._id },
+      status: { $in: ['pending', 'approved'] },
+      deletedAt: { $exists: false },
+    });
+    if (other > 0) {
+      throw AppError.conflict('User already has another pending or approved application');
+    }
+  }
+  // Any move away from approved removes seller access: same open-orders block as reject.
+  if (wasApproved && decision !== 'approved') await assertNoOpenPaidOrders(application.userId);
+
+  if (decision === 'pending') {
+    application.status = 'pending';
+    application.reviewedBy = undefined;
+    application.reviewedAt = undefined;
+    await application.save();
+
+    const role = applicationSource(application) === 'register' ? 'seller' : 'user';
+    await User.findByIdAndUpdate(application.userId, {
+      $set: { role, sellerStatus: 'pending' },
+    });
+    if (wasApproved) await hideSellerListings(application.userId);
+
+    await createNotification({
+      userId: application.userId,
+      type: 'application_decision',
+      message: 'Your seller application was reopened and is pending review.',
+      link: role === 'seller' ? '/dashboard/seller' : '/dashboard/user/become-seller',
+    });
+    return application;
+  }
 
   application.status = decision;
   application.reviewedBy = reviewedBy;

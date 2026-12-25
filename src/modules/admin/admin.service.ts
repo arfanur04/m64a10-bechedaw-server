@@ -80,6 +80,17 @@ export async function setUserRole(id: string, role: UserRole, adminId: string) {
   return user;
 }
 
+export async function getUserDetail(id: string) {
+  if (!mongoose.Types.ObjectId.isValid(id)) throw AppError.notFound('User not found');
+  const user = await User.findById(id);
+  if (!user) throw AppError.notFound('User not found');
+  const [purchases, sales] = await Promise.all([
+    Order.find({ buyerId: id }).sort({ createdAt: -1 }).limit(20),
+    Order.find({ sellerId: id }).sort({ createdAt: -1 }).limit(20),
+  ]);
+  return { user, purchases, sales };
+}
+
 export async function listSellerApplications(status?: string) {
   const filter: Record<string, unknown> = { deletedAt: { $exists: false } };
   if (status) filter.status = status;

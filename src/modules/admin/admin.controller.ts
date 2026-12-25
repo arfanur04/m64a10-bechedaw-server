@@ -14,6 +14,11 @@ export const listUsers = asyncHandler(async (req: Request, res: Response) => {
   sendResponse(res, { message: 'Users retrieved', data, meta });
 });
 
+export const getUserDetail = asyncHandler(async (req: Request, res: Response) => {
+  const detail = await adminService.getUserDetail(req.params.id as string);
+  sendResponse(res, { message: 'User detail retrieved', data: detail });
+});
+
 export const banUser = asyncHandler(async (req: Request, res: Response) => {
   const { isBanned } = (req.validated?.body ?? req.body) as { isBanned: boolean };
   const user = await adminService.setUserBanned(

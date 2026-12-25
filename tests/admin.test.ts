@@ -280,3 +280,47 @@ describe('admin orders search, filters and detail', () => {
     expect(missing.status).toBe(404);
   });
 });
+
+describe('admin user detail', () => {
+  it('returns profile plus purchase and sales orders, never password fields', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const target = await createUser({ name: 'Detail Target', role: 'seller', sellerStatus: 'approved' });
+    const other = await createUser({ name: 'Counterparty' });
+    const mk = (buyerId: string, sellerId: string, title: string) =>
+      Order.create({
+        buyerId,
+        sellerId,
+        listingId: new mongoose.Types.ObjectId(),
+        listingSnapshot: { title, price: 1000 },
+        amount: 1000,
+        status: 'delivered',
+        paymentStatus: 'paid',
+        shippingAddress: 'Dhaka',
+        statusHistory: [],
+      });
+    const purchase = await mk(target.id, other.id, 'Bought Item');
+    const sale = await mk(other.id, target.id, 'Sold Item');
+    await User.collection.updateOne(
+      { _id: new mongoose.Types.ObjectId(target.id) },
+      { $set: { password: 'sentinel-hash-value', passwordText: 'sentinel-plain-value' } },
+    );
+
+    const res = await request(app).get(`/api/v1/admin/users/${target.id}`).set(authHeader(admin.token));
+    expect(res.status).toBe(200);
+    expect(res.body.data.user.email).toBe(target.email);
+    expect((res.body.data.purchases as Array<{ _id: string }>).map((o) => o._id)).toContain(purchase.id);
+    expect((res.body.data.purchases as Array<{ _id: string }>).map((o) => o._id)).not.toContain(sale.id);
+    expect((res.body.data.sales as Array<{ _id: string }>).map((o) => o._id)).toContain(sale.id);
+
+    const serialized = JSON.stringify(res.body);
+    expect(serialized).not.toContain('sentinel-hash-value');
+    expect(serialized).not.toContain('sentinel-plain-value');
+    expect(serialized).not.toContain('"password"');
+    expect(serialized).not.toContain('"passwordText"');
+
+    const missing = await request(app).get('/api/v1/admin/users/not-an-id').set(authHeader(admin.token));
+    expect(missing.status).toBe(404);
+    const forbidden = await request(app).get(`/api/v1/admin/users/${target.id}`).set(authHeader(other.token));
+    expect(forbidden.status).toBe(403);
+  });
+});

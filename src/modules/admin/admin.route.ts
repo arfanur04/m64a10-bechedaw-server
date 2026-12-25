@@ -18,6 +18,7 @@ router.use(requireAuth, requireRole('admin'));
 const listValidate = validate({ query: adminListQuerySchema });
 
 router.get('/users', listValidate, controller.listUsers);
+router.get('/users/:id', controller.getUserDetail);
 router.patch('/users/:id/ban', validate({ body: banUserSchema }), controller.banUser);
 router.patch('/users/:id/role', validate({ body: setRoleSchema }), controller.setRole);
 

@@ -363,6 +363,40 @@ describe('admin listings sorting', () => {
   });
 });
 
+describe('seller applications backfill for legacy sellers', () => {
+  it('lists a seller with no application, creating it once (idempotent)', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const legacy = await createUser({
+      name: 'Legacy Seller',
+      role: 'seller',
+      sellerStatus: 'approved',
+      businessName: 'Legacy Biz',
+    });
+    expect(await SellerApplication.countDocuments({ userId: legacy.id })).toBe(0);
+
+    const res = await request(app).get('/api/v1/admin/seller-applications').set(authHeader(admin.token));
+    expect(res.status).toBe(200);
+    const row = (res.body.data as Array<{ userId: string; businessName: string; status: string; source?: string }>).find(
+      (a) => a.userId === legacy.id,
+    );
+    expect(row?.businessName).toBe('Legacy Biz');
+    expect(row?.status).toBe('approved');
+    expect(row?.source).toBe('register');
+
+    const again = await request(app).get('/api/v1/admin/seller-applications').set(authHeader(admin.token));
+    const rows = (again.body.data as Array<{ _id: string; userId: string }>).filter((a) => a.userId === legacy.id);
+    expect(rows).toHaveLength(1);
+
+    // The backfilled application is actionable like any other.
+    const rejected = await request(app)
+      .patch(`/api/v1/admin/seller-applications/${rows[0]?._id}/review`)
+      .set(authHeader(admin.token))
+      .send({ decision: 'rejected' });
+    expect(rejected.status).toBe(200);
+    expect((await User.findById(legacy.id))?.role).toBe('user');
+  });
+});
+
 describe('admin search and filters via API', () => {
   it('seller applications: search by business or owner name, combined with status', async () => {
     const admin = await createUser({ role: 'admin' });

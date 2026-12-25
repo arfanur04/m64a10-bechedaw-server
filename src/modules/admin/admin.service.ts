@@ -91,7 +91,36 @@ export async function getUserDetail(id: string) {
   return { user, purchases, sales };
 }
 
+/**
+ * Legacy/seeded seller accounts may have no SellerApplication (they were
+ * created directly in the users collection). Backfill a missing application
+ * on read so every seller shows up — and is actionable — on this page.
+ */
+async function backfillMissingApplications(): Promise<void> {
+  const sellerUsers = await User.find({
+    $or: [{ role: 'seller' }, { sellerStatus: { $in: ['pending', 'approved', 'rejected'] } }],
+  }).select('_id name businessName businessDescription sellerStatus');
+  for (const u of sellerUsers) {
+    const status =
+      u.sellerStatus === 'approved' || u.sellerStatus === 'rejected' ? u.sellerStatus : 'pending';
+    await SellerApplication.updateOne(
+      { userId: String(u._id), deletedAt: { $exists: false } },
+      {
+        $setOnInsert: {
+          userId: String(u._id),
+          businessName: u.businessName ?? u.name,
+          ...(u.businessDescription ? { businessDescription: u.businessDescription } : {}),
+          status,
+          source: 'register',
+        },
+      },
+      { upsert: true },
+    );
+  }
+}
+
 export async function listSellerApplications(status?: string, search?: string) {
+  await backfillMissingApplications();
   const filter: Record<string, unknown> = { deletedAt: { $exists: false } };
   if (status) filter.status = status;
   const q = search?.trim();

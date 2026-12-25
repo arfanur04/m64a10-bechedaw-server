@@ -422,6 +422,53 @@ describe('admin search and filters via API', () => {
     expect((combined.body.data as Array<{ transactionId: string }>).map((p) => p.transactionId)).toEqual(['pi_beta_2']);
   });
 
+  it('listings by sellerId only returns that seller across all statuses, paginated', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const sellerA = await createUser({ role: 'seller', sellerStatus: 'approved' });
+    const sellerB = await createUser({ role: 'seller', sellerStatus: 'approved' });
+    const cat = await Category.create({ name: 'Electronics' });
+    const mk = (sellerId: string, status: 'pending' | 'active' | 'rejected' | 'sold', n: number) =>
+      Listing.create({
+        title: `Item ${n}`,
+        description: 'Filter test',
+        price: 100,
+        categoryId: cat.id,
+        condition: 'used',
+        location: 'Dhaka',
+        sellerId,
+        status,
+      });
+    const aListings = [await mk(sellerA.id, 'pending', 1), await mk(sellerA.id, 'active', 2), await mk(sellerA.id, 'rejected', 3), await mk(sellerA.id, 'sold', 4)];
+    const bListing = await mk(sellerB.id, 'active', 5);
+    const aIds = aListings.map((l) => l.id).sort();
+
+    const all = await request(app)
+      .get(`/api/v1/admin/listings?sellerId=${sellerA.id}&limit=100`)
+      .set(authHeader(admin.token));
+    expect(all.status).toBe(200);
+    expect((all.body.data as Array<{ _id: string }>).map((l) => l._id).sort()).toEqual(aIds);
+    expect(all.body.meta.total).toBe(4);
+
+    const activeOnly = await request(app)
+      .get(`/api/v1/admin/listings?sellerId=${sellerA.id}&status=active`)
+      .set(authHeader(admin.token));
+    expect((activeOnly.body.data as Array<{ _id: string }>).map((l) => l._id)).toEqual([aListings[1]?.id]);
+
+    const page2 = await request(app)
+      .get(`/api/v1/admin/listings?sellerId=${sellerA.id}&limit=2&page=2`)
+      .set(authHeader(admin.token));
+    expect(page2.body.data).toHaveLength(2);
+    expect(page2.body.meta.total).toBe(4);
+    expect((page2.body.data as Array<{ _id: string }>).map((l) => l._id)).not.toContain(bListing.id);
+
+    const invalid = await request(app)
+      .get('/api/v1/admin/listings?sellerId=not-an-id')
+      .set(authHeader(admin.token));
+    expect(invalid.status).toBe(200);
+    expect(invalid.body.data).toEqual([]);
+    expect(invalid.body.meta.total).toBe(0);
+  });
+
   it('reviews: rating filter and search by comment or reviewer name', async () => {
     const admin = await createUser({ role: 'admin' });
     const reviewer = await createUser({ name: 'ReviewerZz' });

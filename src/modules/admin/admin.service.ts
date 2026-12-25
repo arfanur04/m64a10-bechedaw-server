@@ -111,6 +111,12 @@ export { reviewApplication, deleteApplication };
 export async function listListings(query: Record<string, unknown>) {
   const { page, limit, skip } = parsePagination(query);
   const filter: Record<string, unknown> = { isDeleted: false };
+  if (typeof query.sellerId === 'string' && query.sellerId) {
+    if (!mongoose.Types.ObjectId.isValid(query.sellerId)) {
+      return { data: [], meta: buildMeta(0, { page, limit, skip }) };
+    }
+    filter.sellerId = query.sellerId;
+  }
   if (typeof query.status === 'string') filter.status = query.status;
   if (typeof query.search === 'string' && query.search) {
     filter.title = new RegExp(escapeRegex(query.search), 'i');

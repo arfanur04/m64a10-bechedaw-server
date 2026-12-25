@@ -21,6 +21,8 @@ export const adminListQuerySchema = z.object({
   status: z.string().trim().max(50).optional(),
   role: z.enum(['admin', 'user', 'seller']).optional(),
   paymentStatus: z.string().trim().max(50).optional(),
+  dateFrom: z.string().trim().max(40).optional(),
+  dateTo: z.string().trim().max(40).optional(),
   page: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().positive().max(100).optional(),
 });

@@ -18,6 +18,32 @@ import { User, type UserRole } from '../user/user.model.js';
 
 const escapeRegex = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/**
+ * Bangladesh-time (UTC+6, no DST) createdAt bounds from date filters.
+ * Date-only values (YYYY-MM-DD) cover the whole local day; full ISO
+ * datetimes are treated as instants. Returns a Mongo range object or undefined.
+ */
+function bdDayBounds(fromRaw: unknown, toRaw: unknown): Record<string, Date> | undefined {
+  const BD_OFFSET_MS = 6 * 60 * 60 * 1000;
+  const startOfLocalDay = (value: unknown): Date | null => {
+    if (typeof value !== 'string') return null;
+    const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (match) return new Date(Date.UTC(Number(match[1] ?? 0), Number(match[2] ?? 1) - 1, Number(match[3] ?? 1)) - BD_OFFSET_MS);
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  };
+  const from = startOfLocalDay(fromRaw);
+  const to = startOfLocalDay(toRaw);
+  const bounds: Record<string, Date> = {};
+  if (from) bounds.$gte = from;
+  if (to) {
+    const isDateOnly = typeof toRaw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(toRaw);
+    if (isDateOnly) bounds.$lt = new Date(to.getTime() + 24 * 60 * 60 * 1000);
+    else bounds.$lte = to;
+  }
+  return Object.keys(bounds).length ? bounds : undefined;
+}
+
 export async function listUsers(query: Record<string, unknown>) {
   const { page, limit, skip } = parsePagination(query);
   const filter: Record<string, unknown> = {};
@@ -85,21 +111,48 @@ export { adminSetListingStatus, adminSetFeatured, adminRemoveListing };
 
 export async function listOrders(query: Record<string, unknown>) {
   const { page, limit, skip } = parsePagination(query);
-  const filter: Record<string, unknown> = {};
-  if (typeof query.status === 'string') filter.status = query.status;
-  if (typeof query.paymentStatus === 'string') filter.paymentStatus = query.paymentStatus;
-  const [data, total] = await Promise.all([
-    Order.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
-    Order.countDocuments(filter),
+  const match: Record<string, unknown> = {};
+  if (typeof query.status === 'string') match.status = query.status;
+  if (typeof query.paymentStatus === 'string') match.paymentStatus = query.paymentStatus;
+  const bounds = bdDayBounds(query.dateFrom, query.dateTo);
+  if (bounds) match.createdAt = bounds;
+
+  const search = typeof query.search === 'string' ? query.search.trim() : '';
+  if (search) {
+    const rx = new RegExp(escapeRegex(search), 'i');
+    const matchedUsers = await User.find({ $or: [{ name: rx }, { email: rx }] }).select('_id');
+    const userIds = matchedUsers.map((u) => String(u._id));
+    match.$and = [
+      {
+        $or: [
+          { 'listingSnapshot.title': rx },
+          { buyerId: { $in: userIds } },
+          { sellerId: { $in: userIds } },
+          // ObjectId substring match (incl. the short "#BD-XXXXXX" suffix)
+          { $expr: { $regexMatch: { input: { $toString: '$_id' }, regex: escapeRegex(search), options: 'i' } } },
+        ],
+      },
+    ];
+  }
+
+  const [result] = await Order.aggregate([
+    { $match: match },
+    { $sort: { createdAt: -1 } },
+    { $facet: { data: [{ $skip: skip }, { $limit: limit }], total: [{ $count: 'count' }] } },
   ]);
+  const data = result?.data ?? [];
+  const total = result?.total?.[0]?.count ?? 0;
   return { data, meta: buildMeta(total, { page, limit, skip }) };
 }
 
 export async function getOrder(id: string) {
   if (!mongoose.Types.ObjectId.isValid(id)) throw AppError.notFound('Order not found');
-  const order = await Order.findById(id);
+  const order = await Order.findById(id)
+    .populate('buyerId', 'name email profileImage businessName')
+    .populate('sellerId', 'name email profileImage businessName');
   if (!order) throw AppError.notFound('Order not found');
-  return order;
+  const payment = await Payment.findOne({ orderId: order._id }).sort({ createdAt: -1 });
+  return { ...order.toJSON(), payment: payment ?? null };
 }
 
 export { refundOrder };

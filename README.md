@@ -50,12 +50,6 @@ const db = client.db(process.env.MONGODB_DB ?? 'm64a10-bechedaw'); // same MONGO
 
 export const auth = betterAuth({
   database: mongodbAdapter(db),
-  advanced: {
-    database: {
-      // Mongo ObjectId hex ids so this API server can look users up by _id.
-      generateId: () => new ObjectId().toHexString(),
-    },
-  },
   user: {
     modelName: 'users',
     additionalFields: {

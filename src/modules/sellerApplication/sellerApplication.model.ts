@@ -12,6 +12,9 @@ export interface ISellerApplication {
   status: ApplicationStatus;
   reviewedBy?: string;
   reviewedAt?: Date;
+  /** Soft delete (admin): record is kept, excluded from all lists. */
+  deletedAt?: Date;
+  deletedBy?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -33,6 +36,8 @@ const sellerApplicationSchema = new Schema<ISellerApplication>(
     },
     reviewedBy: { type: String, ref: 'User' },
     reviewedAt: { type: Date },
+    deletedAt: { type: Date },
+    deletedBy: { type: String, ref: 'User' },
   },
   { timestamps: true, collection: 'sellerApplications' },
 );

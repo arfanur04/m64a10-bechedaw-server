@@ -13,7 +13,7 @@ import { refundOrder } from '../payment/payment.service.js';
 import { Review } from '../review/review.model.js';
 import { deleteReview } from '../review/review.service.js';
 import { SellerApplication } from '../sellerApplication/sellerApplication.model.js';
-import { reviewApplication } from '../sellerApplication/sellerApplication.service.js';
+import { deleteApplication, reviewApplication } from '../sellerApplication/sellerApplication.service.js';
 import { User, type UserRole } from '../user/user.model.js';
 
 const escapeRegex = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -55,11 +55,12 @@ export async function setUserRole(id: string, role: UserRole, adminId: string) {
 }
 
 export async function listSellerApplications(status?: string) {
-  const filter: Record<string, unknown> = status ? { status } : {};
+  const filter: Record<string, unknown> = { deletedAt: { $exists: false } };
+  if (status) filter.status = status;
   return SellerApplication.find(filter).sort({ createdAt: -1 }).limit(200);
 }
 
-export { reviewApplication };
+export { reviewApplication, deleteApplication };
 
 export async function listListings(query: Record<string, unknown>) {
   const { page, limit, skip } = parsePagination(query);

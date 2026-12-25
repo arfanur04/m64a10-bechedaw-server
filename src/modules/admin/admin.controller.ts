@@ -46,6 +46,14 @@ export const reviewApplication = asyncHandler(async (req: Request, res: Response
   sendResponse(res, { message: `Application ${decision}`, data: application });
 });
 
+export const deleteApplication = asyncHandler(async (req: Request, res: Response) => {
+  const application = await adminService.deleteApplication(
+    req.params.id as string,
+    requireAdmin(req).id,
+  );
+  sendResponse(res, { message: 'Application deleted', data: application });
+});
+
 export const listListings = asyncHandler(async (req: Request, res: Response) => {
   const { data, meta } = await adminService.listListings(req.query);
   sendResponse(res, { message: 'Listings retrieved', data, meta });

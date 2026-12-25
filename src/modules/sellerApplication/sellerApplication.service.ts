@@ -2,6 +2,8 @@ import mongoose from 'mongoose';
 import { uploadPrivateDocument } from '../../config/cloudinary.js';
 import { AppError } from '../../shared/AppError.js';
 import { User } from '../user/user.model.js';
+import { Listing } from '../listing/listing.model.js';
+import { Order } from '../order/order.model.js';
 import { createNotification } from '../notification/notification.service.js';
 import { SellerApplication, type SellerApplicationDocument } from './sellerApplication.model.js';
 import type { CreateSellerApplicationInput } from './sellerApplication.validation.js';
@@ -11,7 +13,7 @@ export async function applyForSeller(
   input: CreateSellerApplicationInput,
   nidFile?: Express.Multer.File,
 ): Promise<SellerApplicationDocument> {
-  const existingPending = await SellerApplication.findOne({ userId, status: 'pending' });
+  const existingPending = await SellerApplication.findOne({ userId, status: 'pending', deletedAt: { $exists: false } });
   if (existingPending) throw AppError.conflict('You already have a pending seller application');
 
   let nidOrDocument = input.nidOrDocument;
@@ -45,7 +47,7 @@ export async function applyForSeller(
 }
 
 export async function listMine(userId: string): Promise<SellerApplicationDocument[]> {
-  return SellerApplication.find({ userId }).sort({ createdAt: -1 });
+  return SellerApplication.find({ userId, deletedAt: { $exists: false } }).sort({ createdAt: -1 });
 }
 
 export async function getApplication(
@@ -54,7 +56,7 @@ export async function getApplication(
 ): Promise<SellerApplicationDocument> {
   if (!mongoose.Types.ObjectId.isValid(id)) throw AppError.notFound('Application not found');
   const application = await SellerApplication.findById(id);
-  if (!application) throw AppError.notFound('Application not found');
+  if (!application || application.deletedAt) throw AppError.notFound('Application not found');
   if (requester.role !== 'admin' && application.userId !== requester.id) {
     throw AppError.forbidden('You do not own this application');
   }
@@ -64,36 +66,74 @@ export async function getApplication(
 export async function listApplications(
   status?: 'pending' | 'approved' | 'rejected',
 ): Promise<SellerApplicationDocument[]> {
-  const filter = status ? { status } : {};
+  const filter: Record<string, unknown> = { deletedAt: { $exists: false } };
+  if (status) filter.status = status;
   return SellerApplication.find(filter).sort({ createdAt: -1 });
 }
 
-/** Admin decision: updates the application + the user's sellerStatus, notifies the user. */
+/**
+ * Reject/Delete of an approved seller is blocked while paid orders are still
+ * open (not delivered, refunded or cancelled), so buyers are never stranded.
+ */
+async function assertNoOpenPaidOrders(userId: string): Promise<void> {
+  const count = await Order.countDocuments({
+    sellerId: userId,
+    paymentStatus: 'paid',
+    status: { $nin: ['delivered', 'refunded', 'cancelled'] },
+  });
+  if (count > 0) {
+    throw AppError.badRequest(
+      `Cannot remove seller access: ${count} paid order(s) are not yet delivered or refunded.`,
+    );
+  }
+}
+
+/** Hide a seller's live listings from the marketplace (orders/history untouched). */
+async function hideSellerListings(userId: string): Promise<void> {
+  await Listing.updateMany(
+    { sellerId: userId, status: { $in: ['active', 'pending'] } },
+    { $set: { status: 'rejected' } },
+  );
+}
+
+/**
+ * Admin decision — may change an earlier decision on any non-deleted application.
+ * Approve: role=seller + sellerStatus=approved. Reject: role=user + sellerStatus=rejected
+ * (application kept). Re-approving never auto-restores hidden listings.
+ */
 export async function reviewApplication(
   id: string,
   decision: 'approved' | 'rejected',
   reviewedBy: string,
 ): Promise<SellerApplicationDocument> {
   const application = await SellerApplication.findById(id);
-  if (!application) throw AppError.notFound('Application not found');
-  if (application.status !== 'pending') {
-    throw AppError.badRequest('Application has already been reviewed');
-  }
+  if (!application || application.deletedAt) throw AppError.notFound('Application not found');
+
+  const wasApproved = application.status === 'approved';
+  if (decision === 'rejected' && wasApproved) await assertNoOpenPaidOrders(application.userId);
+
   application.status = decision;
   application.reviewedBy = reviewedBy;
   application.reviewedAt = new Date();
   await application.save();
 
-  await User.findByIdAndUpdate(application.userId, {
-    $set: {
-      role: 'seller',
-      sellerStatus: decision,
-      businessName: application.businessName,
-      ...(application.businessDescription
-        ? { businessDescription: application.businessDescription }
-        : {}),
-    },
-  });
+  if (decision === 'approved') {
+    await User.findByIdAndUpdate(application.userId, {
+      $set: {
+        role: 'seller',
+        sellerStatus: 'approved',
+        businessName: application.businessName,
+        ...(application.businessDescription
+          ? { businessDescription: application.businessDescription }
+          : {}),
+      },
+    });
+  } else {
+    await User.findByIdAndUpdate(application.userId, {
+      $set: { role: 'user', sellerStatus: 'rejected' },
+    });
+    if (wasApproved) await hideSellerListings(application.userId);
+  }
 
   await createNotification({
     userId: application.userId,
@@ -102,7 +142,41 @@ export async function reviewApplication(
       decision === 'approved'
         ? 'Your seller application was approved. You can now list items for sale.'
         : 'Your seller application was rejected.',
-    link: '/profile?tab=applications',
+    link: decision === 'approved' ? '/dashboard/seller' : '/dashboard/user/become-seller',
+  });
+
+  return application;
+}
+
+/**
+ * Soft-delete an application (record kept, hidden from all lists):
+ * user becomes a normal buyer (role=user, sellerStatus cleared) and can apply again.
+ */
+export async function deleteApplication(
+  id: string,
+  deletedBy: string,
+): Promise<SellerApplicationDocument> {
+  const application = await SellerApplication.findById(id);
+  if (!application || application.deletedAt) throw AppError.notFound('Application not found');
+
+  const wasApproved = application.status === 'approved';
+  if (wasApproved) await assertNoOpenPaidOrders(application.userId);
+
+  application.deletedAt = new Date();
+  application.deletedBy = deletedBy;
+  await application.save();
+
+  await User.findByIdAndUpdate(application.userId, {
+    $set: { role: 'user', sellerStatus: 'none' },
+  });
+  if (wasApproved) await hideSellerListings(application.userId);
+
+  await createNotification({
+    userId: application.userId,
+    type: 'application_decision',
+    message:
+      'Your seller application was deleted by an admin. You are a buyer again and can apply to sell later.',
+    link: '/dashboard/user/become-seller',
   });
 
   return application;

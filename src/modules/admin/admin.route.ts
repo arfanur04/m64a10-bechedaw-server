@@ -27,6 +27,7 @@ router.patch(
   validate({ body: reviewApplicationSchema }),
   controller.reviewApplication,
 );
+router.delete('/seller-applications/:id', controller.deleteApplication);
 
 router.get('/listings', listValidate, controller.listListings);
 router.patch(

@@ -1,5 +1,11 @@
+import mongoose from 'mongoose';
 import request from 'supertest';
 import app from '../src/app.js';
+import { Category } from '../src/modules/category/category.model.js';
+import { Listing } from '../src/modules/listing/listing.model.js';
+import { Notification } from '../src/modules/notification/notification.model.js';
+import { Order } from '../src/modules/order/order.model.js';
+import { SellerApplication } from '../src/modules/sellerApplication/sellerApplication.model.js';
 import { User } from '../src/modules/user/user.model.js';
 import { createUser, resetDb, setupTestDb, teardownTestDb, authHeader } from './helpers.js';
 
@@ -46,5 +52,201 @@ describe('seller applications', () => {
       .get(`/api/v1/seller-applications/${created.body.data._id}`)
       .set(authHeader(other.token));
     expect(res.status).toBe(403);
+  });
+});
+
+describe('admin seller application decisions', () => {
+  const makeApplication = (userId: string, status: 'pending' | 'approved' | 'rejected' = 'pending') =>
+    SellerApplication.create({ userId, businessName: 'Test Biz', status });
+
+  const makeListing = async (sellerId: string, status: 'pending' | 'active' | 'sold') => {
+    const cat = (await Category.findOne({ name: 'Electronics' })) ?? (await Category.create({ name: 'Electronics' }));
+    return Listing.create({
+      title: `Item ${status}`,
+      description: 'Test listing',
+      price: 1000,
+      categoryId: cat.id,
+      condition: 'used',
+      location: 'Dhaka',
+      sellerId,
+      status,
+    });
+  };
+
+  const makeOrder = async (
+    sellerId: string,
+    listingId: mongoose.Types.ObjectId,
+    overrides: {
+      status?: 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled' | 'refunded';
+      paymentStatus?: 'unpaid' | 'paid' | 'failed' | 'refunded';
+    } = {},
+  ) => {
+    const buyer = await createUser({ role: 'user' });
+    return Order.create({
+      buyerId: buyer.id,
+      sellerId,
+      listingId,
+      listingSnapshot: { title: 'Item' },
+      amount: 1000,
+      status: overrides.status ?? 'confirmed',
+      paymentStatus: overrides.paymentStatus ?? 'paid',
+      shippingAddress: { name: 'Buyer', phone: '1', address: 'Dhaka' },
+      refundRequested: false,
+    });
+  };
+
+  const review = (adminToken: string, id: string, decision: string) =>
+    request(app)
+      .patch(`/api/v1/admin/seller-applications/${id}/review`)
+      .set(authHeader(adminToken))
+      .send({ decision });
+
+  it('approve pending: seller role + approved status + notification', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const user = await createUser({ role: 'user' });
+    const appDoc = await makeApplication(user.id);
+
+    const res = await review(admin.token, appDoc.id, 'approved');
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe('approved');
+    expect(res.body.data.reviewedBy).toBe(admin.id);
+
+    const dbUser = await User.findById(user.id);
+    expect(dbUser?.role).toBe('seller');
+    expect(dbUser?.sellerStatus).toBe('approved');
+    const notification = await Notification.findOne({ userId: user.id, type: 'application_decision' });
+    expect(notification).not.toBeNull();
+  });
+
+  it('reject pending: role=user, sellerStatus=rejected, application kept and listed under rejected filter', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const user = await createUser({ role: 'user' });
+    const appDoc = await makeApplication(user.id);
+
+    const res = await review(admin.token, appDoc.id, 'rejected');
+    expect(res.status).toBe(200);
+
+    const kept = await SellerApplication.findById(appDoc.id);
+    expect(kept?.status).toBe('rejected');
+    const dbUser = await User.findById(user.id);
+    expect(dbUser?.role).toBe('user');
+    expect(dbUser?.sellerStatus).toBe('rejected');
+
+    const list = await request(app)
+      .get('/api/v1/admin/seller-applications?status=rejected')
+      .set(authHeader(admin.token));
+    expect(list.status).toBe(200);
+    expect((list.body.data as Array<{ _id: string }>).map((a) => a._id)).toContain(appDoc.id);
+  });
+
+  it('reject approved hides active/pending listings but keeps sold listings and delivered orders', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const seller = await createUser({ role: 'seller', sellerStatus: 'approved' });
+    const appDoc = await makeApplication(seller.id, 'approved');
+    const active = await makeListing(seller.id, 'active');
+    const pending = await makeListing(seller.id, 'pending');
+    const sold = await makeListing(seller.id, 'sold');
+    const deliveredOrder = await makeOrder(seller.id, active._id, { status: 'delivered' });
+
+    const res = await review(admin.token, appDoc.id, 'rejected');
+    expect(res.status).toBe(200);
+
+    expect((await Listing.findById(active.id))?.status).toBe('rejected');
+    expect((await Listing.findById(pending.id))?.status).toBe('rejected');
+    expect((await Listing.findById(sold.id))?.status).toBe('sold');
+    expect((await Order.findById(deliveredOrder.id))?.status).toBe('delivered');
+    const dbUser = await User.findById(seller.id);
+    expect(dbUser?.role).toBe('user');
+    expect(dbUser?.sellerStatus).toBe('rejected');
+  });
+
+  it('reject approved with open paid orders is blocked and changes nothing', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const seller = await createUser({ role: 'seller', sellerStatus: 'approved' });
+    const appDoc = await makeApplication(seller.id, 'approved');
+    const listing = await makeListing(seller.id, 'active');
+    await makeOrder(seller.id, listing._id, { status: 'shipped' });
+
+    const res = await review(admin.token, appDoc.id, 'rejected');
+    expect(res.status).toBe(400);
+    expect(res.body.message).toContain('not yet delivered or refunded');
+
+    expect((await SellerApplication.findById(appDoc.id))?.status).toBe('approved');
+    const dbUser = await User.findById(seller.id);
+    expect(dbUser?.role).toBe('seller');
+    expect(dbUser?.sellerStatus).toBe('approved');
+    expect((await Listing.findById(listing.id))?.status).toBe('active');
+  });
+
+  it('can change an earlier decision: rejected -> approved, listings stay hidden', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const seller = await createUser({ role: 'seller', sellerStatus: 'approved' });
+    const appDoc = await makeApplication(seller.id, 'approved');
+    const active = await makeListing(seller.id, 'active');
+    await review(admin.token, appDoc.id, 'rejected');
+
+    const res = await review(admin.token, appDoc.id, 'approved');
+    expect(res.status).toBe(200);
+    const dbUser = await User.findById(seller.id);
+    expect(dbUser?.role).toBe('seller');
+    expect(dbUser?.sellerStatus).toBe('approved');
+    expect((await Listing.findById(active.id))?.status).toBe('rejected');
+  });
+
+  it('delete approved: soft delete, buyer again, hidden from lists, can re-apply', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const seller = await createUser({ role: 'seller', sellerStatus: 'approved' });
+    const appDoc = await makeApplication(seller.id, 'approved');
+    const active = await makeListing(seller.id, 'active');
+
+    const res = await request(app)
+      .delete(`/api/v1/admin/seller-applications/${appDoc.id}`)
+      .set(authHeader(admin.token));
+    expect(res.status).toBe(200);
+
+    const kept = await SellerApplication.findById(appDoc.id);
+    expect(kept).not.toBeNull();
+    expect(kept?.deletedAt).toBeTruthy();
+    expect(kept?.deletedBy).toBe(admin.id);
+    const dbUser = await User.findById(seller.id);
+    expect(dbUser?.role).toBe('user');
+    expect(dbUser?.sellerStatus).toBe('none');
+    expect((await Listing.findById(active.id))?.status).toBe('rejected');
+
+    const list = await request(app)
+      .get('/api/v1/admin/seller-applications')
+      .set(authHeader(admin.token));
+    expect((list.body.data as Array<{ _id: string }>).map((a) => a._id)).not.toContain(appDoc.id);
+
+    const reapply = await request(app)
+      .post('/api/v1/seller-applications')
+      .set(authHeader(seller.token))
+      .send({ businessName: 'Again Biz' });
+    expect(reapply.status).toBe(201);
+  });
+
+  it('delete approved with open paid orders is blocked', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const seller = await createUser({ role: 'seller', sellerStatus: 'approved' });
+    const appDoc = await makeApplication(seller.id, 'approved');
+    const listing = await makeListing(seller.id, 'sold');
+    await makeOrder(seller.id, listing._id, { status: 'confirmed' });
+
+    const res = await request(app)
+      .delete(`/api/v1/admin/seller-applications/${appDoc.id}`)
+      .set(authHeader(admin.token));
+    expect(res.status).toBe(400);
+    expect(res.body.message).toContain('not yet delivered or refunded');
+    expect((await SellerApplication.findById(appDoc.id))?.deletedAt).toBeUndefined();
+  });
+
+  it('non-admin cannot review or delete applications', async () => {
+    const user = await createUser({ role: 'user' });
+    const appDoc = await makeApplication(user.id);
+    expect((await review(user.token, appDoc.id, 'approved')).status).toBe(403);
+    const del = await request(app)
+      .delete(`/api/v1/admin/seller-applications/${appDoc.id}`)
+      .set(authHeader(user.token));
+    expect(del.status).toBe(403);
   });
 });

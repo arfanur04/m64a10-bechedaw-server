@@ -1,6 +1,10 @@
 import cors from 'cors';
-import express from 'express';
-import helmet from 'helmet';
+// import express from 'express';
+// import helmet from 'helmet';
+import express, { type RequestHandler } from 'express';
+import * as helmetModule from 'helmet';
+const helmet = (helmetModule as unknown as { default: () => RequestHandler }).default;
+// ------------------
 import { pinoHttp } from 'pino-http';
 import { connectDb } from './config/db.js';
 import { env } from './config/env.js';

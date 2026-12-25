@@ -3,8 +3,13 @@ import { AppError } from '../../shared/AppError.js';
 import { Category, type CategoryDocument } from './category.model.js';
 import type { CreateCategoryInput, UpdateCategoryInput } from './category.validation.js';
 
-export async function listCategories(activeOnly = true): Promise<CategoryDocument[]> {
-  const filter = activeOnly ? { isActive: true } : {};
+export async function listCategories(activeOnly = true, search?: string): Promise<CategoryDocument[]> {
+  const filter: Record<string, unknown> = activeOnly ? { isActive: true } : {};
+  const q = search?.trim();
+  if (q) {
+    const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    filter.$or = [{ name: rx }, { description: rx }];
+  }
   return Category.find(filter).sort({ name: 1 });
 }
 

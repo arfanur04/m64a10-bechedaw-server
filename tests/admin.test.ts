@@ -8,6 +8,7 @@ import { Listing } from '../src/modules/listing/listing.model.js';
 import { Notification } from '../src/modules/notification/notification.model.js';
 import { Order } from '../src/modules/order/order.model.js';
 import { Payment } from '../src/modules/payment/payment.model.js';
+import { Review } from '../src/modules/review/review.model.js';
 import { SellerApplication } from '../src/modules/sellerApplication/sellerApplication.model.js';
 import { User } from '../src/modules/user/user.model.js';
 import { createUser, resetDb, setupTestDb, teardownTestDb, authHeader } from './helpers.js';
@@ -359,5 +360,99 @@ describe('admin listings sorting', () => {
     expect(await ids('sort=views')).toEqual([b.id, c.id, a.id]);
     expect(await ids('sort=newest')).toEqual([a.id, c.id, b.id]);
     expect(await ids('')).toEqual([a.id, c.id, b.id]);
+  });
+});
+
+describe('admin search and filters via API', () => {
+  it('seller applications: search by business or owner name, combined with status', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const alpha = await createUser({ name: 'OwnerAlpha' });
+    const beta = await createUser({ name: 'OwnerBeta' });
+    const a1 = await SellerApplication.create({ userId: alpha.id, businessName: 'Alpha Gadgets', status: 'pending' });
+    await SellerApplication.create({ userId: beta.id, businessName: 'Beta Goods', status: 'rejected' });
+
+    const byOwner = await request(app)
+      .get('/api/v1/admin/seller-applications?search=OwnerAlpha')
+      .set(authHeader(admin.token));
+    expect((byOwner.body.data as Array<{ _id: string }>).map((a) => a._id)).toEqual([a1.id]);
+
+    const byBusiness = await request(app)
+      .get('/api/v1/admin/seller-applications?search=Beta')
+      .set(authHeader(admin.token));
+    expect((byBusiness.body.data as Array<{ _id: string }>).map((a) => a._id)).not.toContain(a1.id);
+    expect(byBusiness.body.data).toHaveLength(1);
+
+    const combined = await request(app)
+      .get('/api/v1/admin/seller-applications?status=rejected&search=OwnerAlpha')
+      .set(authHeader(admin.token));
+    expect(combined.body.data).toHaveLength(0);
+  });
+
+  it('transactions: search by transactionId and order suffix, combined with status', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const orderId = new mongoose.Types.ObjectId();
+    await Payment.create({
+      orderId,
+      transactionId: 'pi_alpha_1',
+      stripeSessionId: 'cs_a',
+      amount: 100,
+      method: 'stripe',
+      status: 'paid',
+    });
+    await Payment.create({
+      orderId: new mongoose.Types.ObjectId(),
+      transactionId: 'pi_beta_2',
+      stripeSessionId: 'cs_b',
+      amount: 200,
+      method: 'stripe',
+      status: 'failed',
+    });
+
+    const byTxn = await request(app).get('/api/v1/admin/transactions?search=alpha').set(authHeader(admin.token));
+    expect((byTxn.body.data as Array<{ transactionId: string }>).map((p) => p.transactionId)).toEqual(['pi_alpha_1']);
+
+    const byOrder = await request(app)
+      .get(`/api/v1/admin/transactions?search=${orderId.toHexString().slice(-6)}`)
+      .set(authHeader(admin.token));
+    expect((byOrder.body.data as Array<{ transactionId: string }>).map((p) => p.transactionId)).toEqual(['pi_alpha_1']);
+
+    const combined = await request(app)
+      .get('/api/v1/admin/transactions?status=failed&search=pi_')
+      .set(authHeader(admin.token));
+    expect((combined.body.data as Array<{ transactionId: string }>).map((p) => p.transactionId)).toEqual(['pi_beta_2']);
+  });
+
+  it('reviews: rating filter and search by comment or reviewer name', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const reviewer = await createUser({ name: 'ReviewerZz' });
+    const seller = await createUser({ role: 'seller', sellerStatus: 'approved' });
+    const mk = (rating: number, comment: string) =>
+      Review.create({
+        orderId: new mongoose.Types.ObjectId(),
+        reviewerId: reviewer.id,
+        sellerId: seller.id,
+        listingId: new mongoose.Types.ObjectId(),
+        rating,
+        comment,
+      });
+    const five = await mk(5, 'Great seller experience');
+    await mk(1, 'Awful slower delivery');
+
+    const byRating = await request(app).get('/api/v1/admin/reviews?rating=5').set(authHeader(admin.token));
+    expect((byRating.body.data as Array<{ _id: string }>).map((r) => r._id)).toEqual([five.id]);
+
+    const byComment = await request(app).get('/api/v1/admin/reviews?search=Great').set(authHeader(admin.token));
+    expect((byComment.body.data as Array<{ _id: string }>).map((r) => r._id)).toEqual([five.id]);
+
+    const byReviewer = await request(app).get('/api/v1/admin/reviews?search=ReviewerZz').set(authHeader(admin.token));
+    expect(byReviewer.body.data).toHaveLength(2);
+  });
+
+  it('categories: search by name', async () => {
+    await Category.create({ name: 'AlphaCat', isActive: true });
+    await Category.create({ name: 'BetaCat', isActive: true });
+    const res = await request(app).get('/api/v1/categories?search=alpha');
+    expect(res.status).toBe(200);
+    expect((res.body.data as Array<{ name: string }>).map((c) => c.name)).toEqual(['AlphaCat']);
   });
 });

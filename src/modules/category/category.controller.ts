@@ -4,8 +4,9 @@ import { sendResponse } from '../../shared/sendResponse.js';
 import * as categoryService from './category.service.js';
 import type { CreateCategoryInput, UpdateCategoryInput } from './category.validation.js';
 
-export const listCategories = asyncHandler(async (_req: Request, res: Response) => {
-  const categories = await categoryService.listCategories(true);
+export const listCategories = asyncHandler(async (req: Request, res: Response) => {
+  const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+  const categories = await categoryService.listCategories(true, search);
   sendResponse(res, { message: 'Categories retrieved', data: categories });
 });
 

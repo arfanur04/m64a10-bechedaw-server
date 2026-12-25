@@ -37,7 +37,8 @@ export const setRole = asyncHandler(async (req: Request, res: Response) => {
 
 export const listApplications = asyncHandler(async (req: Request, res: Response) => {
   const status = typeof req.query.status === 'string' ? req.query.status : undefined;
-  const data = await adminService.listSellerApplications(status);
+  const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+  const data = await adminService.listSellerApplications(status, search);
   sendResponse(res, { message: 'Seller applications retrieved', data });
 });
 

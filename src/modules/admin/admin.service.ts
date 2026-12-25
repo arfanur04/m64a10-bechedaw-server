@@ -91,9 +91,18 @@ export async function getUserDetail(id: string) {
   return { user, purchases, sales };
 }
 
-export async function listSellerApplications(status?: string) {
+export async function listSellerApplications(status?: string, search?: string) {
   const filter: Record<string, unknown> = { deletedAt: { $exists: false } };
   if (status) filter.status = status;
+  const q = search?.trim();
+  if (q) {
+    const rx = new RegExp(escapeRegex(q), 'i');
+    const matchedUsers = await User.find({ $or: [{ name: rx }, { email: rx }] }).select('_id');
+    filter.$or = [
+      { businessName: rx },
+      { userId: { $in: matchedUsers.map((u) => String(u._id)) } },
+    ];
+  }
   return SellerApplication.find(filter).sort({ createdAt: -1 }).limit(200);
 }
 
@@ -177,12 +186,26 @@ export { refundOrder };
 
 export async function listTransactions(query: Record<string, unknown>) {
   const { page, limit, skip } = parsePagination(query);
-  const filter: Record<string, unknown> = {};
-  if (typeof query.status === 'string') filter.status = query.status;
-  const [data, total] = await Promise.all([
-    Payment.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
-    Payment.countDocuments(filter),
+  const match: Record<string, unknown> = {};
+  if (typeof query.status === 'string') match.status = query.status;
+  const search = typeof query.search === 'string' ? query.search.trim() : '';
+  if (search) {
+    match.$and = [
+      {
+        $or: [
+          { transactionId: new RegExp(escapeRegex(search), 'i') },
+          { $expr: { $regexMatch: { input: { $toString: '$orderId' }, regex: escapeRegex(search), options: 'i' } } },
+        ],
+      },
+    ];
+  }
+  const [result] = await Payment.aggregate([
+    { $match: match },
+    { $sort: { createdAt: -1 } },
+    { $facet: { data: [{ $skip: skip }, { $limit: limit }], total: [{ $count: 'count' }] } },
   ]);
+  const data = result?.data ?? [];
+  const total = result?.total?.[0]?.count ?? 0;
   return { data, meta: buildMeta(total, { page, limit, skip }) };
 }
 
@@ -190,6 +213,22 @@ export async function listReviews(query: Record<string, unknown>) {
   const { page, limit, skip } = parsePagination(query);
   const filter: Record<string, unknown> = {};
   if (typeof query.sellerId === 'string') filter.sellerId = query.sellerId;
+  const rating = Number(query.rating);
+  if (Number.isInteger(rating) && rating >= 1 && rating <= 5) filter.rating = rating;
+  const search = typeof query.search === 'string' ? query.search.trim() : '';
+  if (search) {
+    const rx = new RegExp(escapeRegex(search), 'i');
+    const matchedUsers = await User.find({ $or: [{ name: rx }, { email: rx }] }).select('_id');
+    filter.$and = [
+      {
+        $or: [
+          { comment: rx },
+          { reviewerId: { $in: matchedUsers.map((u) => String(u._id)) } },
+          { sellerId: rx },
+        ],
+      },
+    ];
+  }
   const [data, total] = await Promise.all([
     Review.find(filter)
       .populate('reviewerId', 'name email')

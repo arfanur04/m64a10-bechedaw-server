@@ -12,6 +12,7 @@ import apiRouter from './routes.js';
 import { paymentWebhook } from './modules/payment/payment.controller.js';
 
 const app = express();
+app.set('trust proxy', 1);
 
 app.disable('x-powered-by');
 app.use(helmet());

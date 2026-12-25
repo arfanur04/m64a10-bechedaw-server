@@ -43,7 +43,28 @@ const sellerApplicationSchema = new Schema<ISellerApplication>(
     deletedAt: { type: Date },
     deletedBy: { type: String, ref: 'User' },
   },
-  { timestamps: true, collection: 'sellerApplications' },
+  {
+    timestamps: true,
+    collection: 'sellerApplications',
+    // Never serialize raw NID references; expose only whether one exists.
+    // Viewing goes through the authorized signed-URL endpoint.
+    toJSON: {
+      transform: (_doc, ret: Record<string, unknown>) => {
+        ret.hasNidDocument = Boolean(ret.nidOrDocument || ret.nidPublicId);
+        delete ret.nidOrDocument;
+        delete ret.nidPublicId;
+        return ret;
+      },
+    },
+    toObject: {
+      transform: (_doc, ret: Record<string, unknown>) => {
+        ret.hasNidDocument = Boolean(ret.nidOrDocument || ret.nidPublicId);
+        delete ret.nidOrDocument;
+        delete ret.nidPublicId;
+        return ret;
+      },
+    },
+  },
 );
 
 sellerApplicationSchema.index({ userId: 1, status: 1 });

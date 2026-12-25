@@ -548,3 +548,57 @@ describe('owner cancels a pending application', () => {
     void admin;
   });
 });
+
+describe('NID document access', () => {
+  it('owner and admin get a signed URL; strangers 403; missing document 404; raw references never serialized', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const owner = await createUser({ role: 'user' });
+    const stranger = await createUser({ role: 'user' });
+    const withNid = await SellerApplication.create({
+      userId: owner.id,
+      businessName: 'NID Biz',
+      status: 'pending',
+      source: 'apply',
+      nidPublicId: 'bechedaw/nid/test-doc-1',
+      nidOrDocument: 'https://res.cloudinary.com/demo/raw/authenticated/v1/bechedaw/nid/test-doc-1.pdf',
+    });
+    const withoutNid = await SellerApplication.create({
+      userId: owner.id,
+      businessName: 'No NID Biz',
+      status: 'rejected',
+      source: 'apply',
+    });
+
+    const ownerRes = await request(app)
+      .get(`/api/v1/seller-applications/${withNid.id}/nid-url`)
+      .set(authHeader(owner.token));
+    expect(ownerRes.status).toBe(200);
+    expect(ownerRes.body.data.url).toContain('/authenticated/');
+    expect(ownerRes.body.data.url).toContain('/s--');
+
+    const adminRes = await request(app)
+      .get(`/api/v1/seller-applications/${withNid.id}/nid-url`)
+      .set(authHeader(admin.token));
+    expect(adminRes.status).toBe(200);
+
+    const strangerRes = await request(app)
+      .get(`/api/v1/seller-applications/${withNid.id}/nid-url`)
+      .set(authHeader(stranger.token));
+    expect(strangerRes.status).toBe(403);
+
+    const missing = await request(app)
+      .get(`/api/v1/seller-applications/${withoutNid.id}/nid-url`)
+      .set(authHeader(owner.token));
+    expect(missing.status).toBe(404);
+
+    const mine = await request(app).get('/api/v1/seller-applications/me').set(authHeader(owner.token));
+    expect(mine.status).toBe(200);
+    const rows = mine.body.data as Array<Record<string, unknown>>;
+    expect(rows.find((r) => r._id === withNid.id)?.hasNidDocument).toBe(true);
+    expect(rows.find((r) => r._id === withoutNid.id)?.hasNidDocument).toBe(false);
+    const serialized = JSON.stringify(mine.body);
+    expect(serialized).not.toContain('"nidPublicId"');
+    expect(serialized).not.toContain('"nidOrDocument"');
+    expect(serialized).not.toContain('test-doc-1');
+  });
+});

@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { uploadPrivateDocument } from '../../config/cloudinary.js';
+import { signedPrivateDocumentUrl, uploadPrivateDocument } from '../../config/cloudinary.js';
 import { AppError } from '../../shared/AppError.js';
 import { User } from '../user/user.model.js';
 import { Listing } from '../listing/listing.model.js';
@@ -49,6 +49,43 @@ export async function applyForSeller(
   });
 
   return application;
+}
+
+/** Extract the Cloudinary public id from a stored delivery URL, if present. */
+function publicIdFromUrl(url: string): string | null {
+  try {
+    const path = new URL(url).pathname;
+    const marker = path.includes('/raw/authenticated/')
+      ? '/raw/authenticated/'
+      : path.includes('/raw/upload/')
+        ? '/raw/upload/'
+        : null;
+    if (!marker) return null;
+    const rest = decodeURIComponent(path.slice(path.indexOf(marker) + marker.length)).replace(
+      /^v\d+\//,
+      '',
+    );
+    return rest.replace(/\.[a-z0-9]+$/i, '') || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Signed view URL for an application's NID document. Only the owner or an
+ * admin may mint one (enforced via getApplication); raw stored references
+ * are never serialized (see schema transform).
+ */
+export async function getApplicationNidUrl(
+  id: string,
+  requester: { id: string; role: string },
+): Promise<{ url: string }> {
+  const application = await getApplication(id, requester);
+  const publicId =
+    application.nidPublicId ??
+    (application.nidOrDocument ? publicIdFromUrl(application.nidOrDocument) : null);
+  if (!publicId) throw AppError.notFound('No NID document uploaded');
+  return { url: signedPrivateDocumentUrl(publicId) };
 }
 
 export async function listMine(userId: string): Promise<SellerApplicationDocument[]> {

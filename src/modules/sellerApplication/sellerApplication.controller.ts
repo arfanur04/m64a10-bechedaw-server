@@ -21,6 +21,15 @@ export const apply = asyncHandler(async (req: Request, res: Response) => {
   });
 });
 
+export const getNidUrl = asyncHandler(async (req: Request, res: Response) => {
+  const user = requireUser(req);
+  const data = await sellerApplicationService.getApplicationNidUrl(req.params.id as string, {
+    id: user.id,
+    role: user.role,
+  });
+  sendResponse(res, { message: 'NID document URL retrieved', data });
+});
+
 export const listMine = asyncHandler(async (req: Request, res: Response) => {
   const applications = await sellerApplicationService.listMine(requireUser(req).id);
   sendResponse(res, { message: 'Seller applications retrieved', data: applications });

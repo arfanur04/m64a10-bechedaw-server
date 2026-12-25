@@ -16,6 +16,7 @@ router.post(
   controller.apply,
 );
 router.get('/me', controller.listMine);
+router.get('/:id/nid-url', controller.getNidUrl);
 router.get('/:id', controller.getOne);
 router.delete('/:id', controller.cancel);
 

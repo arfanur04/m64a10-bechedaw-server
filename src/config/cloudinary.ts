@@ -51,4 +51,14 @@ export async function uploadPrivateDocument(buffer: Buffer): Promise<UploadedAss
   return uploadStream(buffer, 'bechedaw/nid', 'raw', 'authenticated');
 }
 
+/** Signed delivery URL for a private document (minted only after API-side authorization). */
+export function signedPrivateDocumentUrl(publicId: string): string {
+  return cloudinary.url(publicId, {
+    resource_type: 'raw',
+    type: 'authenticated',
+    secure: true,
+    sign_url: true,
+  });
+}
+
 export { cloudinary };

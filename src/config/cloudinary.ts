@@ -51,6 +51,12 @@ export async function uploadPrivateDocument(buffer: Buffer): Promise<UploadedAss
   return uploadStream(buffer, 'bechedaw/nid', 'raw', 'authenticated');
 }
 
+/** Profile avatar: public delivery (stored as a short URL — never embed base64 in user docs/JWTs). */
+export async function uploadAvatarImage(buffer: Buffer): Promise<UploadedAsset> {
+  if (!isCloudinaryConfigured()) throw new AppError(500, 'Cloudinary is not configured');
+  return uploadStream(buffer, 'bechedaw/avatars', 'image', 'upload');
+}
+
 /** Signed delivery URL for a private document (minted only after API-side authorization). */
 export function signedPrivateDocumentUrl(publicId: string): string {
   return cloudinary.url(publicId, {

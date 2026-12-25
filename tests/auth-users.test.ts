@@ -1,6 +1,21 @@
 import mongoose from 'mongoose';
 import request from 'supertest';
 import app from '../src/app.js';
+
+vi.mock('../src/config/cloudinary.js', () => ({
+  uploadAvatarImage: async () => ({
+    secureUrl: 'https://res.cloudinary.com/test/bechedaw/avatars/test.jpg',
+    publicId: 'bechedaw/avatars/test',
+  }),
+  uploadImage: async () => ({ secureUrl: 'https://res.cloudinary.com/test/x.jpg', publicId: 'x' }),
+  uploadPrivateDocument: async () => ({
+    secureUrl: 'https://res.cloudinary.com/test/raw/authenticated/v1/bechedaw/nid/doc.pdf',
+    publicId: 'bechedaw/nid/doc',
+  }),
+  signedPrivateDocumentUrl: (id: string) => `https://res.cloudinary.com/test/raw/authenticated/s--sig--/${id}.pdf`,
+  isCloudinaryConfigured: () => true,
+  cloudinary: { url: () => '' },
+}));
 import { requireApprovedSeller, requireRole } from '../src/middlewares/role.js';
 import { Category } from '../src/modules/category/category.model.js';
 import { Listing } from '../src/modules/listing/listing.model.js';
@@ -83,6 +98,33 @@ describe('users + onboarding', () => {
     expect(res.body.data.name).toBe('New Name');
     expect(res.body.data.role).toBe('user');
     expect(res.body.data.sellerStatus).toBe('none');
+  });
+});
+
+describe('avatar upload', () => {
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]);
+
+  it('stores only the short Cloudinary URL as profileImage', async () => {
+    const user = await createUser();
+    const res = await request(app)
+      .post('/api/v1/users/me/avatar')
+      .set(authHeader(user.token))
+      .attach('avatar', png, { filename: 'face.png', contentType: 'image/png' });
+    expect(res.status).toBe(200);
+    expect(res.body.data.profileImage).toBe('https://res.cloudinary.com/test/bechedaw/avatars/test.jpg');
+    expect(res.body.data.profileImage.length).toBeLessThan(200);
+    const dbUser = await request(app).get('/api/v1/users/me').set(authHeader(user.token));
+    expect(dbUser.body.data.profileImage).toContain('res.cloudinary.com');
+  });
+
+  it('rejects missing file (400) and unauthenticated calls (401)', async () => {
+    const user = await createUser();
+    const noFile = await request(app).post('/api/v1/users/me/avatar').set(authHeader(user.token));
+    expect(noFile.status).toBe(400);
+    const unauthenticated = await request(app)
+      .post('/api/v1/users/me/avatar')
+      .attach('avatar', png, { filename: 'face.png', contentType: 'image/png' });
+    expect(unauthenticated.status).toBe(401);
   });
 });
 

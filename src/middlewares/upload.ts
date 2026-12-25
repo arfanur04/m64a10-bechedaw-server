@@ -42,6 +42,15 @@ export const uploadListingImages = wrap(
   }).array('images', 5),
 );
 
+/** Profile avatar: single image, public delivery (stored as a short URL, never a data URL). */
+export const uploadAvatar = wrap(
+  multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: MAX_IMAGE_SIZE, files: 1 },
+    fileFilter: guard(IMAGE_MIME, 1),
+  }).single('avatar'),
+);
+
 /** NID document: single image or PDF, private delivery only. */
 export const uploadNidDocument = wrap(
   multer({

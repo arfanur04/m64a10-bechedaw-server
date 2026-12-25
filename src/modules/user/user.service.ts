@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { AppError } from '../../shared/AppError.js';
 import { User, type UserDocument } from './user.model.js';
 import { SellerApplication } from '../sellerApplication/sellerApplication.model.js';
+import { uploadAvatarImage } from '../../config/cloudinary.js';
 import type { OnboardingInput, UpdateProfileInput } from './user.validation.js';
 // Register the Listing model so `populate('wishlist')` resolves.
 import '../listing/listing.model.js';
@@ -63,6 +64,22 @@ export async function onboardAsSeller(
     user.sellerStatus = 'pending';
   }
   await user.save();
+  return user;
+}
+
+/**
+ * Upload a profile avatar to Cloudinary and store only the short URL.
+ * (Storing base64 data URLs in user.image bloats every JWT issued for the
+ * user and trips 431 header-size errors on all authenticated API calls.)
+ */
+export async function uploadAvatar(userId: string, file: Express.Multer.File): Promise<UserDocument> {
+  const uploaded = await uploadAvatarImage(file.buffer);
+  const user = await User.findByIdAndUpdate(
+    userId,
+    { $set: { profileImage: uploaded.secureUrl } },
+    { returnDocument: 'after' },
+  );
+  if (!user) throw AppError.notFound('User not found');
   return user;
 }
 

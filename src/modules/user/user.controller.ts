@@ -21,6 +21,12 @@ export const updateMe = asyncHandler(async (req: Request, res: Response) => {
   sendResponse(res, { message: 'Profile updated', data: user });
 });
 
+export const uploadAvatar = asyncHandler(async (req: Request, res: Response) => {
+  if (!req.file) throw AppError.badRequest('Avatar image is required');
+  const user = await userService.uploadAvatar(requireUser(req).id, req.file);
+  sendResponse(res, { message: 'Avatar uploaded', data: user });
+});
+
 export const onboardSeller = asyncHandler(async (req: Request, res: Response) => {
   const input = (req.validated?.body ?? {}) as OnboardingInput;
   const user = await userService.onboardAsSeller(requireUser(req), input);

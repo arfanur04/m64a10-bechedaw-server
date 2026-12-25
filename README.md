@@ -21,6 +21,18 @@ Backend API for **Bechedaw.com**, a marketplace for pre-owned goods in Banglades
 - **AI assistant:** `POST /assistant/chat` (rate-limited). Extracts filters, queries only `active` listings, sends Gemini only safe fields (id, title, price, condition, location, category) plus a short FAQ, and returns the reply with matched listing ids. Friendly fallback on Gemini errors/timeouts.
 - **Uploads:** listing images and NID documents to Cloudinary via Multer memory storage (type/size checked). NIDs use authenticated (private) delivery and are only exposed through admin endpoints.
 
+## Test credentials (register via Better Auth first)
+
+Accounts are **registered in the Next.js app through Better Auth**; then `npm run seed` sets their roles by email. Suggested demo credentials to use at signup:
+
+| Role   | Email                                        | Password (set at signup) |
+| ------ | -------------------------------------------- | ------------------------ |
+| Admin  | `admin@bechedaw.com` (or your `ADMIN_EMAIL`) | `Demo@1234`              |
+| Seller | `seller@bechedaw.com`                        | `Demo@1234`              |
+| Buyer  | `buyer@bechedaw.com`                         | `Demo@1234`              |
+
+The seed can also create the demo user documents directly when they do not exist yet (useful for inspecting seeded data), but in a real deployment register via Better Auth first, then run the seed.
+
 Responses: `{ success, message, data, meta? }`. Errors: `{ success: false, message, errors? }`.
 
 ## Better Auth frontend settings (required)

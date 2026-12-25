@@ -324,3 +324,40 @@ describe('admin user detail', () => {
     expect(forbidden.status).toBe(403);
   });
 });
+
+describe('admin listings sorting', () => {
+  it('sorts by newest (default), price asc/desc and views via backend', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const seller = await createUser({ role: 'seller', sellerStatus: 'approved' });
+    const cat = await Category.create({ name: 'Electronics' });
+    const mk = async (title: string, price: number, views: number, createdMs: number) => {
+      const listing = await Listing.create({
+        title,
+        description: 'Sort test',
+        price,
+        views,
+        categoryId: cat.id,
+        condition: 'used',
+        location: 'Dhaka',
+        sellerId: seller.id,
+        status: 'active',
+      });
+      await Listing.collection.updateOne({ _id: listing._id }, { $set: { createdAt: new Date(createdMs) } });
+      return listing;
+    };
+    const a = await mk('Expensive', 300, 5, 3000);
+    const b = await mk('Cheap', 100, 50, 1000);
+    const c = await mk('Middle', 200, 10, 2000);
+
+    const ids = async (qs: string) => {
+      const res = await request(app).get(`/api/v1/admin/listings?${qs}`).set(authHeader(admin.token));
+      expect(res.status).toBe(200);
+      return (res.body.data as Array<{ _id: string }>).map((l) => l._id);
+    };
+    expect(await ids('sort=price_asc')).toEqual([b.id, c.id, a.id]);
+    expect(await ids('sort=price_desc')).toEqual([a.id, c.id, b.id]);
+    expect(await ids('sort=views')).toEqual([b.id, c.id, a.id]);
+    expect(await ids('sort=newest')).toEqual([a.id, c.id, b.id]);
+    expect(await ids('')).toEqual([a.id, c.id, b.id]);
+  });
+});

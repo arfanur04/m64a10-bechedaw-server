@@ -106,11 +106,18 @@ export async function listListings(query: Record<string, unknown>) {
   if (typeof query.search === 'string' && query.search) {
     filter.title = new RegExp(escapeRegex(query.search), 'i');
   }
+  const sortMap: Record<string, Record<string, 1 | -1>> = {
+    newest: { createdAt: -1 },
+    price_asc: { price: 1, createdAt: -1 },
+    price_desc: { price: -1, createdAt: -1 },
+    views: { views: -1, createdAt: -1 },
+  };
+  const sort = typeof query.sort === 'string' && query.sort in sortMap ? sortMap[query.sort] : sortMap.newest;
   const [data, total] = await Promise.all([
     Listing.find(filter)
       .populate('sellerId', 'name email businessName')
       .populate('categoryId', 'name')
-      .sort({ createdAt: -1 })
+      .sort(sort)
       .skip(skip)
       .limit(limit),
     Listing.countDocuments(filter),

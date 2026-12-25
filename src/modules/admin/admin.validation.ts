@@ -23,6 +23,8 @@ export const adminListQuerySchema = z.object({
   paymentStatus: z.string().trim().max(50).optional(),
   dateFrom: z.string().trim().max(40).optional(),
   dateTo: z.string().trim().max(40).optional(),
+  sort: z.enum(['newest', 'price_asc', 'price_desc', 'views']).optional(),
+  rating: z.coerce.number().int().min(1).max(5).optional(),
   page: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().positive().max(100).optional(),
 });

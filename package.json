@@ -13,7 +13,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "seed": "tsx src/scripts/seed.ts"
+    "seed": "tsx src/scripts/seed.ts",
+    "remove-passwords": "tsx src/scripts/remove-passwords.ts"
   },
   "dependencies": {
     "@google/genai": "latest",

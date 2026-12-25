@@ -16,6 +16,9 @@ export interface IUser {
   businessName?: string;
   businessDescription?: string;
   isBanned: boolean;
+  /** Legacy mirrored credential fields. Internal only — never selected or serialized. */
+  password?: string;
+  passwordText?: string;
   wishlist: Types.ObjectId[];
   createdAt: Date;
   updatedAt: Date;
@@ -45,9 +48,30 @@ const userSchema = new Schema<IUser>(
     businessName: { type: String, trim: true },
     businessDescription: { type: String, trim: true },
     isBanned: { type: Boolean, default: false, index: true },
+    // Legacy credential fields mirrored by older clients. select:false keeps them
+    // out of every query/populate result; the serialization transform is a backstop.
+    password: { type: String, select: false },
+    passwordText: { type: String, select: false },
     wishlist: [{ type: Schema.Types.ObjectId, ref: 'Listing' }],
   },
-  { timestamps: true, collection: 'users' },
+  {
+    timestamps: true,
+    collection: 'users',
+    toJSON: {
+      transform: (_doc, ret: Record<string, unknown>) => {
+        delete ret.password;
+        delete ret.passwordText;
+        return ret;
+      },
+    },
+    toObject: {
+      transform: (_doc, ret: Record<string, unknown>) => {
+        delete ret.password;
+        delete ret.passwordText;
+        return ret;
+      },
+    },
+  },
 );
 
 userSchema.index({ sellerStatus: 1 });

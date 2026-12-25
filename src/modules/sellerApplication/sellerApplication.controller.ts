@@ -26,6 +26,15 @@ export const listMine = asyncHandler(async (req: Request, res: Response) => {
   sendResponse(res, { message: 'Seller applications retrieved', data: applications });
 });
 
+export const cancel = asyncHandler(async (req: Request, res: Response) => {
+  const user = requireUser(req);
+  const application = await sellerApplicationService.cancelApplication(
+    req.params.id as string,
+    user.id,
+  );
+  sendResponse(res, { message: 'Application cancelled', data: application });
+});
+
 export const getOne = asyncHandler(async (req: Request, res: Response) => {
   const user = requireUser(req);
   const application = await sellerApplicationService.getApplication(req.params.id as string, {

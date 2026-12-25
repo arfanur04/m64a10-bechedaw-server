@@ -17,5 +17,6 @@ router.post(
 );
 router.get('/me', controller.listMine);
 router.get('/:id', controller.getOne);
+router.delete('/:id', controller.cancel);
 
 export default router;

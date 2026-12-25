@@ -457,3 +457,94 @@ describe('reopening applications (decision=pending)', () => {
     expect((await User.findById(seller.id))?.role).toBe('seller');
   });
 });
+
+describe('owner cancels a pending application', () => {
+  const cancel = (token: string, id: string) =>
+    request(app).delete(`/api/v1/seller-applications/${id}`).set(authHeader(token));
+
+  it('owner cancels pending form application: soft-deleted, back to plain buyer, can re-apply', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const user = await createUser({ role: 'user' });
+    const created = await request(app)
+      .post('/api/v1/seller-applications')
+      .set(authHeader(user.token))
+      .send({ businessName: 'Cancel Biz' });
+    expect(created.status).toBe(201);
+    const id = created.body.data._id as string;
+
+    const res = await cancel(user.token, id);
+    expect(res.status).toBe(200);
+
+    const kept = await SellerApplication.findById(id);
+    expect(kept).not.toBeNull();
+    expect(kept?.deletedAt).toBeTruthy();
+    expect(kept?.deletedBy).toBe(user.id);
+    const dbUser = await User.findById(user.id);
+    expect(dbUser?.role).toBe('user');
+    expect(dbUser?.sellerStatus).toBe('none');
+
+    const adminList = await request(app)
+      .get('/api/v1/admin/seller-applications')
+      .set(authHeader(admin.token));
+    expect((adminList.body.data as Array<{ _id: string }>).map((a) => a._id)).not.toContain(id);
+
+    const reapply = await request(app)
+      .post('/api/v1/seller-applications')
+      .set(authHeader(user.token))
+      .send({ businessName: 'Cancel Biz Again' });
+    expect(reapply.status).toBe(201);
+  });
+
+  it('owner cancels a Sell-registration pending application: seller role cleared to user', async () => {
+    const user = await createUser({ role: 'user' });
+    await request(app)
+      .post('/api/v1/users/onboarding')
+      .set(authHeader(user.token))
+      .send({ businessName: 'Sell Biz' });
+    const application = await SellerApplication.findOne({ userId: user.id, status: 'pending' });
+    expect(application).not.toBeNull();
+
+    const res = await cancel(user.token, String(application?._id));
+    expect(res.status).toBe(200);
+    const dbUser = await User.findById(user.id);
+    expect(dbUser?.role).toBe('user');
+    expect(dbUser?.sellerStatus).toBe('none');
+  });
+
+  it('non-owner cannot cancel (403); cancelling twice is 404', async () => {
+    const owner = await createUser({ role: 'user' });
+    const other = await createUser({ role: 'user' });
+    const created = await request(app)
+      .post('/api/v1/seller-applications')
+      .set(authHeader(owner.token))
+      .send({ businessName: 'Mine Biz' });
+    const id = created.body.data._id as string;
+
+    expect((await cancel(other.token, id)).status).toBe(403);
+    expect((await SellerApplication.findById(id))?.deletedAt).toBeUndefined();
+
+    expect((await cancel(owner.token, id)).status).toBe(200);
+    expect((await cancel(owner.token, id)).status).toBe(404);
+  });
+
+  it('cancelling an already-decided application is rejected (409) and changes nothing', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const seller = await createUser({ role: 'seller', sellerStatus: 'approved' });
+    const appDoc = await SellerApplication.create({
+      userId: seller.id,
+      businessName: 'Decided Biz',
+      status: 'approved',
+      source: 'apply',
+    });
+
+    const res = await cancel(seller.token, appDoc.id);
+    expect(res.status).toBe(409);
+    const kept = await SellerApplication.findById(appDoc.id);
+    expect(kept?.deletedAt).toBeUndefined();
+    expect(kept?.status).toBe('approved');
+    const dbUser = await User.findById(seller.id);
+    expect(dbUser?.role).toBe('seller');
+    expect(dbUser?.sellerStatus).toBe('approved');
+    void admin;
+  });
+});

@@ -202,6 +202,29 @@ export async function reviewApplication(
 }
 
 /**
+ * Owner cancels their pending application: soft-delete + back to plain buyer.
+ * Decided (approved/rejected) applications cannot be cancelled by the owner.
+ */
+export async function cancelApplication(
+  id: string,
+  userId: string,
+): Promise<SellerApplicationDocument> {
+  const application = await SellerApplication.findById(id);
+  if (!application || application.deletedAt) throw AppError.notFound('Application not found');
+  if (application.userId !== userId) throw AppError.forbidden('You do not own this application');
+  if (application.status !== 'pending') {
+    throw AppError.conflict('Only a pending application can be cancelled');
+  }
+
+  application.deletedAt = new Date();
+  application.deletedBy = userId;
+  await application.save();
+
+  await User.findByIdAndUpdate(userId, { $set: { role: 'user', sellerStatus: 'none' } });
+  return application;
+}
+
+/**
  * Soft-delete an application (record kept, hidden from all lists):
  * user becomes a normal buyer (role=user, sellerStatus cleared) and can apply again.
  */

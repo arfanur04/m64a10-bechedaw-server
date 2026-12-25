@@ -14,7 +14,8 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "seed": "tsx src/scripts/seed.ts",
-    "remove-passwords": "tsx src/scripts/remove-passwords.ts"
+    "remove-passwords": "tsx src/scripts/remove-passwords.ts",
+    "fix-seller-roles": "tsx src/scripts/fix-seller-roles.ts"
   },
   "dependencies": {
     "@google/genai": "latest",

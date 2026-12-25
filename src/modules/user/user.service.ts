@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { AppError } from '../../shared/AppError.js';
 import { User, type UserDocument } from './user.model.js';
+import { SellerApplication } from '../sellerApplication/sellerApplication.model.js';
 import type { OnboardingInput, UpdateProfileInput } from './user.validation.js';
 // Register the Listing model so `populate('wishlist')` resolves.
 import '../listing/listing.model.js';
@@ -26,21 +27,40 @@ export async function updateProfile(
 }
 
 /**
- * "Sell" onboarding: a buyer who picked Sell at signup becomes a pending
- * seller. This can NEVER grant admin — role input is ignored by validation
- * and we explicitly set `seller` + `pending` here, unless already admin.
+ * "Sell" onboarding at registration: the account becomes seller + pending and
+ * a pending SellerApplication is created so an admin can review it. Until
+ * approved they see only the pending status page and seller APIs reject them.
+ * This can NEVER grant admin — role input is ignored by validation.
  */
 export async function onboardAsSeller(
   user: UserDocument,
   input: OnboardingInput,
 ): Promise<UserDocument> {
   if (user.role === 'admin') return user;
-  user.role = 'seller';
-  if (user.sellerStatus !== 'approved') user.sellerStatus = 'pending';
   if (input.businessName !== undefined) user.businessName = input.businessName;
   if (input.businessDescription !== undefined) user.businessDescription = input.businessDescription;
   if (input.phone !== undefined) user.phone = input.phone;
   if (input.address !== undefined) user.address = input.address;
+
+  if (user.sellerStatus !== 'approved') {
+    const existingPending = await SellerApplication.findOne({
+      userId: user.id,
+      status: 'pending',
+      deletedAt: { $exists: false },
+    });
+    if (!existingPending) {
+      await SellerApplication.create({
+        userId: user.id,
+        businessName: input.businessName ?? user.businessName ?? user.name,
+        ...(input.businessDescription ?? user.businessDescription
+          ? { businessDescription: input.businessDescription ?? user.businessDescription }
+          : {}),
+        status: 'pending',
+      });
+    }
+    user.role = 'seller';
+    user.sellerStatus = 'pending';
+  }
   await user.save();
   return user;
 }

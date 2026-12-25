@@ -19,6 +19,9 @@ export const createOrder = asyncHandler(async (req: Request, res: Response) => {
 export const listOrders = asyncHandler(async (req: Request, res: Response) => {
   const user = requireUser(req);
   const scope = req.query.scope === 'seller' ? 'seller' : 'buyer';
+  if (scope === 'seller' && !(user.role === 'seller' && user.sellerStatus === 'approved')) {
+    throw AppError.forbidden('Seller orders require an approved seller account');
+  }
   const { data, meta } = await orderService.listOrdersForUser(user.id, scope, req.query);
   sendResponse(res, { message: 'Orders retrieved', data, meta });
 });

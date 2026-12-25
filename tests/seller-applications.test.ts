@@ -14,7 +14,7 @@ afterAll(teardownTestDb);
 beforeEach(resetDb);
 
 describe('seller applications', () => {
-  it('applying makes the user a pending seller', async () => {
+  it('applying keeps role=user with sellerStatus=pending', async () => {
     const user = await createUser({ role: 'user' });
     const res = await request(app)
       .post('/api/v1/seller-applications')
@@ -24,7 +24,7 @@ describe('seller applications', () => {
     expect(res.body.data.status).toBe('pending');
 
     const dbUser = await User.findById(user.id);
-    expect(dbUser?.role).toBe('seller');
+    expect(dbUser?.role).toBe('user');
     expect(dbUser?.sellerStatus).toBe('pending');
   });
 
@@ -248,5 +248,66 @@ describe('admin seller application decisions', () => {
       .delete(`/api/v1/admin/seller-applications/${appDoc.id}`)
       .set(authHeader(user.token));
     expect(del.status).toBe(403);
+  });
+});
+
+describe('seller role lifecycle + seller API enforcement', () => {
+  it('Sell onboarding: role=seller + pending WITH a pending application', async () => {
+    const user = await createUser({ role: 'user' });
+    const res = await request(app)
+      .post('/api/v1/users/onboarding')
+      .set(authHeader(user.token))
+      .send({ businessName: 'Onboard Biz' });
+    expect(res.status).toBe(200);
+    expect(res.body.data.role).toBe('seller');
+    expect(res.body.data.sellerStatus).toBe('pending');
+
+    const application = await SellerApplication.findOne({ userId: user.id, status: 'pending' });
+    expect(application).not.toBeNull();
+    expect(application?.businessName).toBe('Onboard Biz');
+  });
+
+  it('pending applicant (role=user) is blocked from seller APIs', async () => {
+    const user = await createUser({ role: 'user' });
+    await request(app)
+      .post('/api/v1/seller-applications')
+      .set(authHeader(user.token))
+      .send({ businessName: 'Pending Biz' });
+    const cat = await Category.create({ name: 'Electronics' });
+
+    const analytics = await request(app).get('/api/v1/analytics/seller').set(authHeader(user.token));
+    expect(analytics.status).toBe(403);
+    const orders = await request(app).get('/api/v1/orders?scope=seller').set(authHeader(user.token));
+    expect(orders.status).toBe(403);
+    const listing = await request(app)
+      .post('/api/v1/listings')
+      .set(authHeader(user.token))
+      .send({
+        title: 'iPhone 12',
+        description: 'Lightly used iPhone 12, battery 88%',
+        price: 45000,
+        categoryId: cat.id,
+        condition: 'used',
+        location: 'Dhaka',
+      });
+    expect(listing.status).toBe(403);
+  });
+
+  it('rejected user is blocked from seller APIs but can apply again', async () => {
+    const user = await createUser({ role: 'user', sellerStatus: 'rejected' });
+
+    const analytics = await request(app).get('/api/v1/analytics/seller').set(authHeader(user.token));
+    expect(analytics.status).toBe(403);
+    const orders = await request(app).get('/api/v1/orders?scope=seller').set(authHeader(user.token));
+    expect(orders.status).toBe(403);
+
+    const reapply = await request(app)
+      .post('/api/v1/seller-applications')
+      .set(authHeader(user.token))
+      .send({ businessName: 'Second Chance Biz' });
+    expect(reapply.status).toBe(201);
+    const dbUser = await User.findById(user.id);
+    expect(dbUser?.role).toBe('user');
+    expect(dbUser?.sellerStatus).toBe('pending');
   });
 });

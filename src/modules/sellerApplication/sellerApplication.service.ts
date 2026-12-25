@@ -13,6 +13,11 @@ export async function applyForSeller(
   input: CreateSellerApplicationInput,
   nidFile?: Express.Multer.File,
 ): Promise<SellerApplicationDocument> {
+  const applicant = await User.findById(userId);
+  if (!applicant) throw AppError.notFound('User not found');
+  if (applicant.role === 'seller' && applicant.sellerStatus === 'approved') {
+    throw AppError.conflict('You are already an approved seller');
+  }
   const existingPending = await SellerApplication.findOne({ userId, status: 'pending', deletedAt: { $exists: false } });
   if (existingPending) throw AppError.conflict('You already have a pending seller application');
 
@@ -33,10 +38,9 @@ export async function applyForSeller(
     status: 'pending',
   });
 
-  // Applying moves the account to seller + pending (never admin).
+  // Applying does NOT change the role — only an admin approval promotes to seller.
   await User.findByIdAndUpdate(userId, {
     $set: {
-      role: 'seller',
       sellerStatus: 'pending',
       businessName: input.businessName,
       ...(input.businessDescription ? { businessDescription: input.businessDescription } : {}),

@@ -2,7 +2,8 @@ import mongoose, { type Model } from 'mongoose';
 import { uploadImage } from '../../config/cloudinary.js';
 import { AppError } from '../../shared/AppError.js';
 import { buildMeta, parsePagination, type PaginationMeta } from '../../shared/pagination.js';
-import { createNotification } from '../notification/notification.service.js';
+import { createNotification, notifyAdmins } from '../notification/notification.service.js';
+import { User } from '../user/user.model.js';
 import { Listing, type ListingDocument } from './listing.model.js';
 import type { CreateListingInput, ListingQuery, UpdateListingInput } from './listing.validation.js';
 
@@ -21,7 +22,7 @@ export async function createListing(
 ): Promise<ListingDocument> {
   const uploadedUrls = await uploadFiles(files);
   const images = [...uploadedUrls, ...(input.images ?? [])].slice(0, 5);
-  return Listing.create({
+  const listing = await Listing.create({
     title: input.title,
     description: input.description,
     images,
@@ -32,6 +33,22 @@ export async function createListing(
     sellerId,
     status: 'pending',
   });
+
+  await createNotification({
+    userId: sellerId,
+    type: 'system',
+    message: `Your listing "${listing.title}" was submitted and is pending admin review.`,
+    link: '/dashboard/seller/listings',
+  });
+  const seller = await User.findById(sellerId).select('name businessName').lean();
+  const sellerLabel = seller?.businessName ?? seller?.name ?? 'A seller';
+  await notifyAdmins({
+    type: 'system',
+    message: `New listing "${listing.title}" from ${sellerLabel} is pending review.`,
+    link: '/dashboard/admin/listings',
+  });
+
+  return listing;
 }
 
 export async function getOwnedListing(

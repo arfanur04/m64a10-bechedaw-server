@@ -12,6 +12,7 @@ import {
   RESERVATION_MINUTES,
 } from '../order/order.service.js';
 import { Order, type OrderDocument } from '../order/order.model.js';
+import { User } from '../user/user.model.js';
 import { Payment, type PaymentDocument } from './payment.model.js';
 import type { CheckoutInput } from './payment.validation.js';
 
@@ -28,6 +29,11 @@ export async function createCheckout(
   input: CheckoutInput,
   serverBaseUrl: string,
 ): Promise<CheckoutResult> {
+  // The buyer's account email is passed as customer_email below: Stripe
+  // shows it on the hosted checkout page but does not let it be edited.
+  const buyer = await User.findById(buyerId).select('email').lean();
+  if (!buyer?.email) throw AppError.notFound('Buyer not found');
+
   // Reserving first makes two buyers on one listing impossible (409 on race).
   const order = await createOrderWithReservation(buyerId, input);
   const expiresAt = new Date(Date.now() + RESERVATION_MINUTES * 60 * 1000);
@@ -38,6 +44,7 @@ export async function createCheckout(
     session = await stripe.checkout.sessions.create(
       {
         mode: 'payment',
+        customer_email: buyer.email,
         line_items: [
           {
             quantity: 1,

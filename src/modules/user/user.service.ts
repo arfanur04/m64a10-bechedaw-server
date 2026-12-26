@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { AppError } from '../../shared/AppError.js';
 import { User, type UserDocument } from './user.model.js';
 import { SellerApplication } from '../sellerApplication/sellerApplication.model.js';
+import { createNotification, notifyAdmins } from '../notification/notification.service.js';
 import { uploadAvatarImage } from '../../config/cloudinary.js';
 import type { OnboardingInput, UpdateProfileInput } from './user.validation.js';
 // Register the Listing model so `populate('wishlist')` resolves.
@@ -50,14 +51,26 @@ export async function onboardAsSeller(
       deletedAt: { $exists: false },
     });
     if (!existingPending) {
+      const businessName = input.businessName ?? user.businessName ?? user.name;
       await SellerApplication.create({
         userId: user.id,
-        businessName: input.businessName ?? user.businessName ?? user.name,
+        businessName,
         ...(input.businessDescription ?? user.businessDescription
           ? { businessDescription: input.businessDescription ?? user.businessDescription }
           : {}),
         status: 'pending',
         source: 'register',
+      });
+      await createNotification({
+        userId: user.id,
+        type: 'system',
+        message: 'Your seller application was submitted and is pending admin review.',
+        link: '/dashboard/seller',
+      });
+      await notifyAdmins({
+        type: 'system',
+        message: `New seller application from ${user.name} (${businessName}) is pending review.`,
+        link: '/dashboard/admin/sellers',
       });
     }
     user.role = 'seller';

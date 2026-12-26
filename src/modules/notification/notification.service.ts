@@ -5,6 +5,7 @@ import {
   type NotificationDocument,
   type NotificationType,
 } from './notification.model.js';
+import { User } from '../user/user.model.js';
 
 export interface CreateNotificationInput {
   userId: string;
@@ -23,6 +24,14 @@ export async function createNotification(
     session ? { session } : undefined,
   );
   return doc as NotificationDocument;
+}
+
+/** Notify every admin (e.g. a new seller application awaiting review). */
+export async function notifyAdmins(
+  input: Omit<CreateNotificationInput, 'userId'>,
+): Promise<void> {
+  const admins = await User.find({ role: 'admin' }).select('_id').lean();
+  await Promise.all(admins.map((admin) => createNotification({ ...input, userId: String(admin._id) })));
 }
 
 export async function listForUser(

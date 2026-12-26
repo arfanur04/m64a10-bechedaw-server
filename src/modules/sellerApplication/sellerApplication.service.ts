@@ -4,7 +4,7 @@ import { AppError } from '../../shared/AppError.js';
 import { User } from '../user/user.model.js';
 import { Listing } from '../listing/listing.model.js';
 import { Order } from '../order/order.model.js';
-import { createNotification } from '../notification/notification.service.js';
+import { createNotification, notifyAdmins } from '../notification/notification.service.js';
 import { SellerApplication, type SellerApplicationDocument } from './sellerApplication.model.js';
 import type { CreateSellerApplicationInput } from './sellerApplication.validation.js';
 
@@ -46,6 +46,18 @@ export async function applyForSeller(
       businessName: input.businessName,
       ...(input.businessDescription ? { businessDescription: input.businessDescription } : {}),
     },
+  });
+
+  await createNotification({
+    userId,
+    type: 'system',
+    message: 'Your seller application was submitted and is pending admin review.',
+    link: '/dashboard/user/become-seller',
+  });
+  await notifyAdmins({
+    type: 'system',
+    message: `New seller application from ${applicant.name} (${input.businessName}) is pending review.`,
+    link: '/dashboard/admin/sellers',
   });
 
   return application;

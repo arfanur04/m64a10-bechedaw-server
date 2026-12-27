@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { requireAuth } from '../../middlewares/auth.js';
 import { validate } from '../../middlewares/validate.js';
 import * as controller from './review.controller.js';
-import { createReviewSchema } from './review.validation.js';
+import { createReviewSchema, updateReviewSchema } from './review.validation.js';
 
 const router = Router();
 
@@ -11,6 +11,7 @@ router.get('/seller/:sellerId', controller.listSellerReviews);
 
 router.use(requireAuth);
 router.post('/', validate({ body: createReviewSchema }), controller.createReview);
+router.patch('/:id', validate({ body: updateReviewSchema }), controller.updateReview);
 router.delete('/:id', controller.deleteReview);
 
 export default router;

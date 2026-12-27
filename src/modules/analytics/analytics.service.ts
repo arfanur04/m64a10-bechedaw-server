@@ -139,6 +139,7 @@ export async function getAdminAnalytics() {
     approvalTrend,
     popularCategories,
     paymentTotals,
+    ordersByCategoryAgg,
   ] = await Promise.all([
     User.aggregate([
       { $group: { _id: '$role', count: { $sum: 1 } } },
@@ -181,7 +182,7 @@ export async function getAdminAnalytics() {
       { $group: { _id: '$categoryId', listings: { $sum: 1 }, views: { $sum: '$views' } } },
       { $lookup: { from: 'categories', localField: '_id', foreignField: '_id', as: 'category' } },
       { $unwind: { path: '$category', preserveNullAndEmptyArrays: true } },
-      { $project: { _id: 0, category: '$category.name', listings: 1, views: 1 } },
+      { $project: { _id: 0, categoryId: '$_id', category: '$category.name', listings: 1, views: 1 } },
       { $sort: { listings: -1 } },
       { $limit: 5 },
     ]),
@@ -189,7 +190,32 @@ export async function getAdminAnalytics() {
       { $group: { _id: '$status', count: { $sum: 1 }, amount: { $sum: '$amount' } } },
       { $project: { _id: 0, status: '$_id', count: 1, amount: 1 } },
     ]),
+    // Per-category order counts by status, from the listing snapshot stored
+    // on each order (the client must not reuse the global ordersByStatus).
+    Order.aggregate<{ categoryId: string | null; status: string; count: number }>([
+      {
+        $group: {
+          _id: { categoryId: '$listingSnapshot.categoryId', status: '$status' },
+          count: { $sum: 1 },
+        },
+      },
+      { $project: { _id: 0, categoryId: '$_id.categoryId', status: '$_id.status', count: 1 } },
+    ]),
   ]);
+
+  const ordersByCategory = new Map<string, Array<{ status: string; count: number }>>();
+  for (const row of ordersByCategoryAgg) {
+    if (!row.categoryId) continue;
+    const rows = ordersByCategory.get(String(row.categoryId)) ?? [];
+    rows.push({ status: row.status, count: row.count });
+    ordersByCategory.set(String(row.categoryId), rows);
+  }
+  const popularCategoriesWithOrders = popularCategories.map(
+    (c: { categoryId?: unknown; category: string | null; listings: number; views: number }) => ({
+      ...c,
+      ordersByStatus: ordersByCategory.get(c.categoryId ? String(c.categoryId) : '') ?? [],
+    }),
+  );
 
   const totalUsers = usersByRole.reduce((s: number, r: { count: number }) => s + r.count, 0);
 
@@ -204,7 +230,7 @@ export async function getAdminAnalytics() {
     monthlyListings: listingsMonthly,
     applicationsByStatus,
     approvalTrend,
-    popularCategories,
+    popularCategories: popularCategoriesWithOrders,
     paymentsByStatus: paymentTotals,
   };
 }

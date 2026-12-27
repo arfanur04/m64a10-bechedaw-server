@@ -3,8 +3,15 @@ import { AppError } from '../../shared/AppError.js';
 import { buildMeta, parsePagination, type PaginationMeta } from '../../shared/pagination.js';
 import { createNotification } from '../notification/notification.service.js';
 import { Order } from '../order/order.model.js';
+import { Listing } from '../listing/listing.model.js';
 import { Review, type ReviewDocument } from './review.model.js';
-import type { CreateReviewInput } from './review.validation.js';
+
+/** Quoted product title for notification messages, with a generic fallback. */
+async function reviewProductLabel(review: ReviewDocument): Promise<string> {
+  const listing = await Listing.findById(review.listingId).select('title').lean();
+  return listing?.title ? `"${listing.title}"` : 'a product';
+}
+import type { CreateReviewInput, UpdateReviewInput } from './review.validation.js';
 
 /** One review per delivered order, by that order's buyer only. */
 export async function createReview(
@@ -74,6 +81,36 @@ export async function listTestimonials(limit = 8): Promise<ReviewDocument[]> {
     .limit(limit);
 }
 
+/** The buyer edits their own review (rating/comment); seller/admin cannot. */
+export async function updateReview(
+  id: string,
+  requesterId: string,
+  input: UpdateReviewInput,
+): Promise<ReviewDocument> {
+  if (!mongoose.Types.ObjectId.isValid(id)) throw AppError.notFound('Review not found');
+  const review = await Review.findById(id);
+  if (!review) throw AppError.notFound('Review not found');
+  if (review.reviewerId !== requesterId) {
+    throw AppError.forbidden('You do not own this review');
+  }
+  const changed =
+    (input.rating !== undefined && input.rating !== review.rating) ||
+    (input.comment !== undefined && (input.comment || undefined) !== (review.comment || undefined));
+  if (input.rating !== undefined) review.rating = input.rating;
+  if (input.comment !== undefined) review.comment = input.comment || undefined;
+  await review.save();
+
+  if (changed) {
+    await createNotification({
+      userId: review.sellerId,
+      type: 'review',
+      message: `The buyer edited their review for ${await reviewProductLabel(review)} to ${review.rating} stars.`,
+      link: '/dashboard/seller',
+    });
+  }
+  return review;
+}
+
 export async function deleteReview(
   id: string,
   requesterId: string,
@@ -85,5 +122,18 @@ export async function deleteReview(
   if (!isAdmin && review.reviewerId !== requesterId) {
     throw AppError.forbidden('You do not own this review');
   }
+  const sellerId = review.sellerId;
+  const productLabel = await reviewProductLabel(review);
   await review.deleteOne();
+
+  // The buyer removing their own review is news for the seller; an admin
+  // removal is not a buyer action, so it stays silent.
+  if (!isAdmin) {
+    await createNotification({
+      userId: sellerId,
+      type: 'review',
+      message: `The buyer deleted their review for ${productLabel}.`,
+      link: '/dashboard/seller',
+    });
+  }
 }

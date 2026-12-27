@@ -7,3 +7,14 @@ export const createReviewSchema = z.object({
 });
 
 export type CreateReviewInput = z.infer<typeof createReviewSchema>;
+
+export const updateReviewSchema = z
+  .object({
+    rating: z.number().int().min(1).max(5).optional(),
+    comment: z.string().trim().max(1000).optional(),
+  })
+  .refine((v) => v.rating !== undefined || v.comment !== undefined, {
+    message: 'Nothing to update',
+  });
+
+export type UpdateReviewInput = z.infer<typeof updateReviewSchema>;

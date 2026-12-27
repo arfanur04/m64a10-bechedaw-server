@@ -93,7 +93,10 @@ export async function updateListing(
 
   const uploadedUrls = await uploadFiles(files);
   const updates: Record<string, unknown> = { ...input };
-  if (uploadedUrls.length > 0) {
+  // Apply the image set whenever files were uploaded OR the client sent the
+  // retained-existing list (edit form) — the latter makes removals, including
+  // deleting every photo, persist even with no new uploads.
+  if (uploadedUrls.length > 0 || input.images !== undefined) {
     updates.images = [...uploadedUrls, ...(input.images ?? listing.images)].slice(0, 5);
   }
   Object.keys(updates).forEach((k) => updates[k] === undefined && delete updates[k]);

@@ -17,13 +17,13 @@ export const getCategory = asyncHandler(async (req: Request, res: Response) => {
 
 export const createCategory = asyncHandler(async (req: Request, res: Response) => {
   const input = (req.validated?.body ?? req.body) as CreateCategoryInput;
-  const category = await categoryService.createCategory(input);
+  const category = await categoryService.createCategory(input, req.file);
   sendResponse(res, { statusCode: 201, message: 'Category created', data: category });
 });
 
 export const updateCategory = asyncHandler(async (req: Request, res: Response) => {
   const input = (req.validated?.body ?? req.body) as UpdateCategoryInput;
-  const category = await categoryService.updateCategory(req.params.id as string, input);
+  const category = await categoryService.updateCategory(req.params.id as string, input, req.file);
   sendResponse(res, { message: 'Category updated', data: category });
 });
 

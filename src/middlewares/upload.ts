@@ -51,6 +51,15 @@ export const uploadAvatar = wrap(
   }).single('avatar'),
 );
 
+/** Category image: single image, public delivery. */
+export const uploadCategoryImage = wrap(
+  multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: MAX_IMAGE_SIZE, files: 1 },
+    fileFilter: guard(IMAGE_MIME, 1),
+  }).single('imageFile'),
+);
+
 /** NID document: single image or PDF, private delivery only. */
 export const uploadNidDocument = wrap(
   multer({

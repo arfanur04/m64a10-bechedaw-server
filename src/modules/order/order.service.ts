@@ -167,7 +167,7 @@ export async function cancelOrder(
     userId: otherParty,
     type: 'order_status',
     message: 'An order was cancelled.',
-    link: '/orders',
+    link: `/orders/${order.id}`,
   });
   return order;
 }

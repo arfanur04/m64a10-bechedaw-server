@@ -211,7 +211,9 @@ export async function adminSetListingStatus(
       status === 'active'
         ? `Your listing "${listing.title}" was approved and is now live.`
         : `Your listing "${listing.title}" was rejected.`,
-    link: `/listings/${listing.id}`,
+    // Approved listings are live on the public page; rejected ones 404 there,
+    // so send the seller to their listings instead.
+    link: status === 'active' ? `/listings/${listing.id}` : '/dashboard/seller/listings',
   });
   return listing;
 }

@@ -45,7 +45,7 @@ export async function createReview(
     userId: order.sellerId,
     type: 'review',
     message: `You received a ${input.rating}-star review.`,
-    link: `/sellers/${order.sellerId}`,
+    link: `/orders/${order.id}`,
   });
 
   return review;
@@ -105,7 +105,7 @@ export async function updateReview(
       userId: review.sellerId,
       type: 'review',
       message: `The buyer edited their review for ${await reviewProductLabel(review)} to ${review.rating} stars.`,
-      link: '/dashboard/seller',
+      link: `/orders/${review.orderId}`,
     });
   }
   return review;
@@ -133,7 +133,7 @@ export async function deleteReview(
       userId: sellerId,
       type: 'review',
       message: `The buyer deleted their review for ${productLabel}.`,
-      link: '/dashboard/seller',
+      link: `/orders/${review.orderId}`,
     });
   }
 }

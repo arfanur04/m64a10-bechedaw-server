@@ -23,7 +23,9 @@ export async function connectDb(uri: string = env.MONGODB_URI): Promise<typeof m
     cache.promise = mongoose.connect(uri, {
       dbName: env.MONGODB_DB,
       maxPoolSize: 10,
-      serverSelectionTimeoutMS: 10_000,
+      // 15s: enough for cold Atlas primary discovery; the cached promise
+      // above is discarded on failure so the next call retries fresh.
+      serverSelectionTimeoutMS: 15_000,
     });
   }
   try {

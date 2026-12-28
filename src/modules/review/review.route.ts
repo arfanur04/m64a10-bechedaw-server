@@ -10,6 +10,7 @@ router.get('/testimonials', controller.listTestimonials);
 router.get('/seller/:sellerId', controller.listSellerReviews);
 
 router.use(requireAuth);
+router.get('/mine', controller.listMyReviews);
 router.post('/', validate({ body: createReviewSchema }), controller.createReview);
 router.patch('/:id', validate({ body: updateReviewSchema }), controller.updateReview);
 router.delete('/:id', controller.deleteReview);

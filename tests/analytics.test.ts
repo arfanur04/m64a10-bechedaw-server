@@ -5,6 +5,7 @@ import { Category } from '../src/modules/category/category.model.js';
 import { Listing } from '../src/modules/listing/listing.model.js';
 import { Order } from '../src/modules/order/order.model.js';
 import { SellerApplication } from '../src/modules/sellerApplication/sellerApplication.model.js';
+import { User } from '../src/modules/user/user.model.js';
 import { createUser, resetDb, setupTestDb, teardownTestDb, authHeader } from './helpers.js';
 
 beforeAll(setupTestDb);
@@ -116,6 +117,32 @@ describe('analytics', () => {
         ?.count,
     ).toBe(1);
     expect(res.body.data.popularCategories[0].category).toBe('Phones');
+  });
+
+  it('seller analytics includes ordersByStatus (all received orders)', async () => {
+    const { seller } = await seed();
+    const res = await request(app).get('/api/v1/analytics/seller').set(authHeader(seller.token));
+    expect(res.status).toBe(200);
+    const byStatus = res.body.data.ordersByStatus as Array<{ status: string; count: number }>;
+    expect(byStatus.find((r) => r.status === 'delivered')?.count).toBe(1);
+    // The other seller's pending order must not leak in.
+    expect(byStatus.find((r) => r.status === 'pending')).toBeUndefined();
+  });
+
+  it('buyer wishlistCount excludes soft-deleted listings', async () => {
+    const { buyer, seller, cat } = await seed();
+    const live = await Listing.create({
+      title: 'Live', description: 'x', images: [], price: 100, categoryId: cat._id,
+      condition: 'used', location: 'Dhaka', sellerId: seller.id, status: 'active',
+    });
+    const deleted = await Listing.create({
+      title: 'Gone', description: 'x', images: [], price: 100, categoryId: cat._id,
+      condition: 'used', location: 'Dhaka', sellerId: seller.id, status: 'active', isDeleted: true,
+    });
+    await User.findByIdAndUpdate(buyer.id, { $set: { wishlist: [live._id, deleted._id] } });
+    const res = await request(app).get('/api/v1/analytics/buyer').set(authHeader(buyer.token));
+    expect(res.status).toBe(200);
+    expect(res.body.data.wishlistCount).toBe(1);
   });
 
   it('buyer cannot access admin analytics', async () => {

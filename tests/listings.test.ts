@@ -113,4 +113,38 @@ describe('listings CRUD + guards', () => {
       .set(authHeader(admin.token));
     expect(res.status).toBe(400);
   });
+
+  it('mine filters by status and search through the API', async () => {
+    const seller = await createUser({ role: 'seller', sellerStatus: 'approved' });
+    const first = await request(app).post('/api/v1/listings').set(authHeader(seller.token)).send(payload());
+    const second = await request(app)
+      .post('/api/v1/listings')
+      .set(authHeader(seller.token))
+      .send({ ...payload(), title: 'Sony Camera' });
+    await Listing.findByIdAndUpdate(second.body.data._id, { status: 'active' });
+    void first;
+
+    const pending = await request(app)
+      .get('/api/v1/listings/mine?status=pending')
+      .set(authHeader(seller.token));
+    expect(pending.status).toBe(200);
+    expect(pending.body.meta.total).toBe(1);
+    expect(pending.body.data[0].status).toBe('pending');
+
+    const active = await request(app)
+      .get('/api/v1/listings/mine?status=active')
+      .set(authHeader(seller.token));
+    expect(active.body.meta.total).toBe(1);
+
+    const bogus = await request(app)
+      .get('/api/v1/listings/mine?status=bogus')
+      .set(authHeader(seller.token));
+    expect(bogus.body.meta.total).toBe(2);
+
+    const searched = await request(app)
+      .get('/api/v1/listings/mine?search=sony')
+      .set(authHeader(seller.token));
+    expect(searched.body.meta.total).toBe(1);
+    expect(searched.body.data[0].title).toBe('Sony Camera');
+  });
 });

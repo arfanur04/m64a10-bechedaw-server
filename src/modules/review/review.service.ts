@@ -51,6 +51,13 @@ export async function createReview(
   return review;
 }
 
+/** The signed-in buyer's own reviews (listing title populated), newest first. */
+export async function listMyReviews(reviewerId: string): Promise<ReviewDocument[]> {
+  return Review.find({ reviewerId })
+    .populate('listingId', 'title')
+    .sort({ createdAt: -1 });
+}
+
 export async function listReviewsForSeller(
   sellerId: string,
   query: Record<string, unknown>,

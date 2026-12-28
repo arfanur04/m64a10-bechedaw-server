@@ -10,6 +10,11 @@ const requireUser = (req: Request) => {
   return req.user;
 };
 
+export const listMyReviews = asyncHandler(async (req: Request, res: Response) => {
+  const reviews = await reviewService.listMyReviews(requireUser(req).id);
+  sendResponse(res, { message: 'My reviews retrieved', data: reviews });
+});
+
 export const createReview = asyncHandler(async (req: Request, res: Response) => {
   const input = (req.validated?.body ?? req.body) as CreateReviewInput;
   const review = await reviewService.createReview(requireUser(req).id, input);

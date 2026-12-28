@@ -118,6 +118,17 @@ export async function getMyListings(
 ): Promise<{ data: ListingDocument[]; meta: PaginationMeta }> {
   const { page, limit, skip } = parsePagination(query);
   const filter: Record<string, unknown> = { sellerId, isDeleted: false };
+  // Status/search filtering happens here (not on a client-loaded first 100)
+  // so filtered totals and pagination stay correct at any catalog size.
+  if (
+    typeof query.status === 'string' &&
+    ['pending', 'active', 'rejected', 'sold'].includes(query.status)
+  ) {
+    filter.status = query.status;
+  }
+  if (typeof query.search === 'string' && query.search.trim()) {
+    filter.title = new RegExp(escapeRegex(query.search.trim()), 'i');
+  }
   const [data, total] = await Promise.all([
     Listing.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
     Listing.countDocuments(filter),

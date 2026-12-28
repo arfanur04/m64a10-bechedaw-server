@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import request from 'supertest';
 import app from '../src/app.js';
+import { Listing } from '../src/modules/listing/listing.model.js';
 import { Notification } from '../src/modules/notification/notification.model.js';
 import { Order } from '../src/modules/order/order.model.js';
 import { createUser, resetDb, setupTestDb, teardownTestDb, authHeader } from './helpers.js';
@@ -116,5 +117,43 @@ describe('notifications', () => {
       .set(authHeader(seller.token));
     expect(marked.status).toBe(200);
     expect(marked.body.data.isRead).toBe(true);
+  });
+});
+
+describe('GET /reviews/mine', () => {
+  it('returns only the caller\'s reviews with populated listing title', async () => {
+    const seller = await createUser({ role: 'seller', sellerStatus: 'approved' });
+    const buyer = await createUser();
+    const stranger = await createUser();
+    const listing = await Listing.create({
+      title: 'Pixel 7', description: 'x', images: [], price: 30000,
+      categoryId: new mongoose.Types.ObjectId(), condition: 'used', location: 'Dhaka',
+      sellerId: seller.id, status: 'active',
+    });
+    const order = await Order.create({
+      buyerId: buyer.id,
+      sellerId: seller.id,
+      listingId: listing._id,
+      listingSnapshot: { title: 'Pixel 7', price: 30000 },
+      amount: 30000,
+      status: 'delivered',
+      paymentStatus: 'paid',
+      shippingAddress: 'Dhaka',
+      refundRequested: false,
+      statusHistory: [{ status: 'delivered', changedAt: new Date() }],
+    });
+    const created = await request(app)
+      .post('/api/v1/reviews')
+      .set(authHeader(buyer.token))
+      .send({ orderId: order.id, rating: 5, comment: 'Great' });
+    expect(created.status).toBe(201);
+
+    const mine = await request(app).get('/api/v1/reviews/mine').set(authHeader(buyer.token));
+    expect(mine.status).toBe(200);
+    expect(mine.body.data).toHaveLength(1);
+    expect(mine.body.data[0].listingId.title).toBe('Pixel 7');
+
+    const strangers = await request(app).get('/api/v1/reviews/mine').set(authHeader(stranger.token));
+    expect(strangers.body.data).toHaveLength(0);
   });
 });

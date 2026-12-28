@@ -59,7 +59,11 @@ export async function getBuyerAnalytics(userId: string) {
     ]),
     monthlyCount(Order, { buyerId: userId }),
     Review.countDocuments({ reviewerId: userId }),
-    User.findById(userId).select('wishlist'),
+    // Count only wishlist entries whose listing still exists (not soft-deleted),
+    // matching what the wishlist page can actually show.
+    User.findById(userId)
+      .select('wishlist')
+      .populate({ path: 'wishlist', match: { isDeleted: false }, select: '_id' }),
   ]);
   return {
     totalSpent: revenue[0]?.total ?? 0,
@@ -73,7 +77,7 @@ export async function getBuyerAnalytics(userId: string) {
 // ----------------------------------------------------------------- seller
 
 export async function getSellerAnalytics(sellerId: string) {
-  const [byStatus, viewsAgg, revenue, monthly, topListings, ratingAgg, categories] =
+  const [byStatus, viewsAgg, revenue, monthly, topListings, ratingAgg, categories, ordersByStatus] =
     await Promise.all([
       Listing.aggregate([
         { $match: { sellerId, isDeleted: false } },
@@ -111,12 +115,18 @@ export async function getSellerAnalytics(sellerId: string) {
         { $sort: { count: -1 } },
         { $limit: 5 },
       ]),
+      Order.aggregate([
+        { $match: { sellerId } },
+        { $group: { _id: '$status', count: { $sum: 1 } } },
+        { $project: { _id: 0, status: '$_id', count: 1 } },
+      ]),
     ]);
   return {
     listingsByStatus: byStatus,
     totalViews: viewsAgg[0]?.views ?? 0,
     totalRevenue: revenue[0]?.revenue ?? 0,
     totalSales: revenue[0]?.sales ?? 0,
+    ordersByStatus,
     monthlyRevenue: monthly,
     topListings: topListings,
     averageRating: ratingAgg[0]?.avg ? Math.round(ratingAgg[0].avg * 10) / 10 : 0,

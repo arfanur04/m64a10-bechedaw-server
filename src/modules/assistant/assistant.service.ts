@@ -233,6 +233,58 @@ async function askGemini(message: string, listings: SafeListing[]): Promise<stri
   return text.trim();
 }
 
+const CONDITION_WORDS: Record<string, string> = {
+  used: 'used',
+  'like-new': 'like-new',
+  new: 'brand new',
+  refurbished: 'refurbished',
+};
+
+const TITLE_WORD_SKIP = new Set([
+  'used', 'new', 'brand', 'for', 'the', 'a', 'an', 'and', 'with', 'in', 'on', 'original',
+]);
+
+/** First meaningful word of a listing title — guaranteed to match that title. */
+function titleKeyword(title: string): string | null {
+  for (const raw of title.split(/\s+/)) {
+    const clean = raw.replace(/[^\p{L}\p{N}-]/gu, '');
+    if (clean.length > 2 && !/^\d/.test(clean) && !TITLE_WORD_SKIP.has(clean.toLowerCase())) return clean;
+  }
+  return null;
+}
+
+/**
+ * Suggestion chips derived from real active listings, so every chip matches
+ * at least one listing by construction (the featured listing itself):
+ * #1 uses its condition + a title word + its location, #2 uses another
+ * listing's title word with a price cap above its price. The payment
+ * question is always safe.
+ */
+export async function getSuggestions(): Promise<string[]> {
+  const docs = await Listing.find({ status: 'active', isDeleted: false })
+    .sort({ views: -1, createdAt: -1 })
+    .limit(30)
+    .lean();
+
+  const suggestions: string[] = [];
+  const usedWords = new Set<string>();
+  for (const doc of docs) {
+    if (suggestions.length >= 2) break;
+    const word = titleKeyword(doc.title);
+    if (!word || usedWords.has(word.toLowerCase())) continue;
+    usedWords.add(word.toLowerCase());
+    if (suggestions.length === 0) {
+      const conditionWord = CONDITION_WORDS[doc.condition] ?? 'used';
+      suggestions.push(`Show me a ${conditionWord} ${word} in ${doc.location}?`);
+    } else {
+      const cap = Math.ceil((doc.price * 1.25) / 500) * 500;
+      suggestions.push(`Show me a ${word} under ${cap.toLocaleString('en-US')}.`);
+    }
+  }
+  suggestions.push('How does payment work?');
+  return suggestions;
+}
+
 export async function chat(message: string): Promise<AssistantReply> {
   const filters = await extractFilters(message);
   const listings = await findListings(filters);

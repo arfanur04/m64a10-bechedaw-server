@@ -14,6 +14,7 @@ router.get('/me', controller.getMe);
 router.patch('/me', validate({ body: updateProfileSchema }), controller.updateMe);
 router.post('/me/avatar', uploadAvatarMiddleware, controller.uploadAvatar);
 router.post('/onboarding', validate({ body: onboardingSchema }), controller.onboardSeller);
+router.get('/wishlist', requireRole('user', 'seller'), controller.getMyWishlist);
 router.post('/wishlist', requireRole('user', 'seller'), validate({ body: wishlistSchema }), controller.addWishlist);
 router.delete('/wishlist/:listingId', requireRole('user', 'seller'), controller.removeWishlist);
 

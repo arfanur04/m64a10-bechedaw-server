@@ -33,6 +33,11 @@ export const onboardSeller = asyncHandler(async (req: Request, res: Response) =>
   sendResponse(res, { message: 'Seller onboarding submitted', data: user });
 });
 
+export const getMyWishlist = asyncHandler(async (req: Request, res: Response) => {
+  const items = await userService.getMyWishlist(requireUser(req).id);
+  sendResponse(res, { message: 'Wishlist retrieved', data: items });
+});
+
 export const addWishlist = asyncHandler(async (req: Request, res: Response) => {
   const { listingId } = (req.validated?.body ?? req.body) as { listingId: string };
   const user = await userService.addToWishlist(requireUser(req).id, listingId);

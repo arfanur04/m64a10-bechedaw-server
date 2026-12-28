@@ -108,3 +108,80 @@ describe('buyer and seller wishlist add/remove', () => {
     void seller;
   });
 });
+
+describe('GET /users/wishlist', () => {
+  it('returns only own items with safe fields; sold flagged, deleted hidden', async () => {
+    const { buyer, seller, listing } = await seed();
+    const sold = await Listing.create({
+      title: 'Sold phone', description: 'secret-desc', images: ['https://cdn.example.com/sold.jpg'],
+      price: 9000, categoryId: listing.categoryId, condition: 'used', location: 'Dhaka',
+      sellerId: seller.id, status: 'sold',
+    });
+    const deleted = await Listing.create({
+      title: 'Deleted phone', description: 'x', images: [], price: 1000,
+      categoryId: listing.categoryId, condition: 'used', location: 'Dhaka',
+      sellerId: seller.id, status: 'active', isDeleted: true,
+    });
+    await User.findByIdAndUpdate(buyer.id, { $set: { wishlist: [listing._id, sold._id, deleted._id] } });
+
+    const res = await request(app).get('/api/v1/users/wishlist').set(authHeader(buyer.token));
+    expect(res.status).toBe(200);
+    const items = res.body.data as Array<Record<string, unknown>>;
+    expect(items).toHaveLength(2);
+    const active = items.find((i) => i.id === String(listing._id))!;
+    expect(active.available).toBe(true);
+    expect(active.title).toBe('Pixel 7');
+    expect(active).not.toHaveProperty('sellerId');
+    expect(active).not.toHaveProperty('description');
+    const soldItem = items.find((i) => i.id === String(sold._id))!;
+    expect(soldItem.status).toBe('sold');
+    expect(soldItem.available).toBe(false);
+    expect(soldItem.image).toBe('https://cdn.example.com/sold.jpg');
+  });
+
+  it('one user cannot see or remove another user\'s wishlist items', async () => {
+    const { buyer, listing } = await seed();
+    const stranger = await createUser();
+    await request(app)
+      .post('/api/v1/users/wishlist')
+      .set(authHeader(buyer.token))
+      .send({ listingId: listing.id });
+
+    const strangerView = await request(app).get('/api/v1/users/wishlist').set(authHeader(stranger.token));
+    expect(strangerView.status).toBe(200);
+    expect(strangerView.body.data).toHaveLength(0);
+
+    const strangerRemove = await request(app)
+      .delete(`/api/v1/users/wishlist/${listing.id}`)
+      .set(authHeader(stranger.token));
+    expect(strangerRemove.status).toBe(200);
+    expect((await User.findById(buyer.id))?.wishlist.map(String)).toContain(String(listing._id));
+  });
+
+  it('pending seller can view and remove (but stays out of seller dashboard)', async () => {
+    const { listing } = await seed();
+    const pendingSeller = await createUser({ role: 'seller', sellerStatus: 'pending' });
+    const add = await request(app)
+      .post('/api/v1/users/wishlist')
+      .set(authHeader(pendingSeller.token))
+      .send({ listingId: listing.id });
+    expect(add.status).toBe(200);
+
+    const view = await request(app).get('/api/v1/users/wishlist').set(authHeader(pendingSeller.token));
+    expect(view.status).toBe(200);
+    expect((view.body.data as Array<{ id: string }>).map((i) => i.id)).toContain(String(listing._id));
+
+    const remove = await request(app)
+      .delete(`/api/v1/users/wishlist/${listing.id}`)
+      .set(authHeader(pendingSeller.token));
+    expect(remove.status).toBe(200);
+    const after = await request(app).get('/api/v1/users/wishlist').set(authHeader(pendingSeller.token));
+    expect(after.body.data).toHaveLength(0);
+  });
+
+  it('admin GET wishlist returns 403', async () => {
+    const { admin } = await seed();
+    const res = await request(app).get('/api/v1/users/wishlist').set(authHeader(admin.token));
+    expect(res.status).toBe(403);
+  });
+});

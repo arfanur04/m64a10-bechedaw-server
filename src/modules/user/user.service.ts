@@ -115,6 +115,61 @@ export async function addToWishlist(userId: string, listingId: string): Promise<
   return user;
 }
 
+export interface WishlistItem {
+  id: string;
+  title: string;
+  price: number;
+  condition: string;
+  location: string;
+  image: string | null;
+  category: string;
+  status: string;
+  available: boolean;
+}
+
+/**
+ * The caller's wishlist with safe listing fields only (never seller/description).
+ * Soft-deleted listings are excluded; sold/other inactive listings stay with
+ * available=false so the client can label them. Newest additions first.
+ * Pending sellers (role=seller) are allowed — only admins are blocked.
+ */
+export async function getMyWishlist(userId: string): Promise<WishlistItem[]> {
+  await requireWishlistUser(userId);
+  const user = await User.findById(userId)
+    .select('wishlist')
+    .populate({
+      path: 'wishlist',
+      match: { isDeleted: false },
+      select: 'title price condition location images status categoryId',
+      populate: { path: 'categoryId', select: 'name' },
+    });
+  if (!user) throw AppError.notFound('User not found');
+
+  type PopulatedListing = {
+    _id: unknown;
+    title: string;
+    price: number;
+    condition: string;
+    location: string;
+    images?: string[];
+    status: string;
+    categoryId?: string | { name?: string };
+  };
+  const listings = (user.wishlist as unknown as PopulatedListing[]).filter(Boolean);
+  return [...listings].reverse().map((l) => ({
+    id: String(l._id),
+    title: l.title,
+    price: l.price,
+    condition: l.condition,
+    location: l.location,
+    image: l.images?.[0] ?? null,
+    category:
+      l.categoryId && typeof l.categoryId === 'object' ? String(l.categoryId.name ?? 'General') : 'General',
+    status: l.status,
+    available: l.status === 'active',
+  }));
+}
+
 export async function removeFromWishlist(userId: string, listingId: string): Promise<UserDocument> {
   await requireWishlistUser(userId);
   const user = await User.findByIdAndUpdate(

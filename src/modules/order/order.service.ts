@@ -3,6 +3,7 @@ import { AppError } from '../../shared/AppError.js';
 import { buildMeta, parsePagination, type PaginationMeta } from '../../shared/pagination.js';
 import { Listing, type ListingDocument } from '../listing/listing.model.js';
 import { createNotification } from '../notification/notification.service.js';
+import { User } from '../user/user.model.js';
 import { Order, type IOrder, type OrderDocument, type OrderStatus } from './order.model.js';
 import type { CreateOrderInput } from './order.validation.js';
 
@@ -50,6 +51,12 @@ export async function createOrderWithReservation(
   buyerId: string,
   input: CreateOrderInput,
 ): Promise<OrderDocument> {
+  // Admins manage the platform; they must not buy. Checked here (DB role,
+  // not the token) so direct orders and Stripe checkout are both covered.
+  const buyer = await User.findById(buyerId).select('role').lean();
+  if (!buyer) throw AppError.notFound('User not found');
+  if (buyer.role === 'admin') throw AppError.forbidden('Admins cannot place orders');
+
   const listing = await Listing.findById(input.listingId);
   if (!listing || listing.isDeleted || listing.status !== 'active') {
     throw AppError.notFound('Listing not found or not available');

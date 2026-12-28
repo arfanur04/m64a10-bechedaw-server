@@ -96,8 +96,16 @@ export async function uploadAvatar(userId: string, file: Express.Multer.File): P
   return user;
 }
 
+async function requireWishlistUser(userId: string) {
+  const user = await User.findById(userId).select('role');
+  if (!user) throw AppError.notFound('User not found');
+  if (user.role === 'admin') throw AppError.forbidden('Admins cannot use the wishlist');
+  return user;
+}
+
 export async function addToWishlist(userId: string, listingId: string): Promise<UserDocument> {
   if (!mongoose.Types.ObjectId.isValid(listingId)) throw AppError.badRequest('Invalid listing id');
+  await requireWishlistUser(userId);
   const user = await User.findByIdAndUpdate(
     userId,
     { $addToSet: { wishlist: new mongoose.Types.ObjectId(listingId) } },
@@ -108,6 +116,7 @@ export async function addToWishlist(userId: string, listingId: string): Promise<
 }
 
 export async function removeFromWishlist(userId: string, listingId: string): Promise<UserDocument> {
+  await requireWishlistUser(userId);
   const user = await User.findByIdAndUpdate(
     userId,
     { $pull: { wishlist: listingId } },

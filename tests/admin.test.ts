@@ -78,6 +78,18 @@ describe('admin users', () => {
       .send({ isBanned: true });
     expect(res.status).toBe(400);
   });
+
+  it('admin cannot ban another admin', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const otherAdmin = await createUser({ role: 'admin' });
+    const res = await request(app)
+      .patch(`/api/v1/admin/users/${otherAdmin.id}/ban`)
+      .set(authHeader(admin.token))
+      .send({ isBanned: true });
+    expect(res.status).toBe(400);
+    const target = await User.findById(otherAdmin.id);
+    expect(target?.isBanned).toBe(false);
+  });
 });
 
 describe('admin seller applications + listings', () => {

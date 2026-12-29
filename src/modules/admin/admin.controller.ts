@@ -69,7 +69,6 @@ export const setListingStatus = asyncHandler(async (req: Request, res: Response)
   const { status } = (req.validated?.body ?? req.body) as {
     status: 'pending' | 'active' | 'rejected';
   };
-  if (status === 'pending') throw AppError.badRequest('Cannot set listing back to pending');
   const listing = await adminService.adminSetListingStatus(req.params.id as string, status);
   sendResponse(res, { message: 'Listing status updated', data: listing });
 });

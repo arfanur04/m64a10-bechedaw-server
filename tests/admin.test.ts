@@ -129,6 +129,34 @@ describe('admin seller applications + listings', () => {
     const notifs = await Notification.find({ userId: seller.id, type: 'listing_decision' });
     expect(notifs).toHaveLength(1);
   });
+
+  it('setting a listing back to pending moves it out of live and notifies the seller', async () => {
+    const admin = await createUser({ role: 'admin' });
+    const seller = await createUser({ role: 'seller', sellerStatus: 'approved' });
+    const cat = await Category.create({ name: 'Phones' });
+    const listing = await Listing.create({
+      title: 'Galaxy',
+      description: 'x',
+      images: [],
+      price: 2000,
+      categoryId: cat._id,
+      condition: 'used',
+      location: 'Dhaka',
+      sellerId: seller.id,
+      status: 'active',
+    });
+
+    const res = await request(app)
+      .patch(`/api/v1/admin/listings/${listing.id}/status`)
+      .set(authHeader(admin.token))
+      .send({ status: 'pending' });
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe('pending');
+
+    const notifs = await Notification.find({ userId: seller.id, type: 'listing_decision' });
+    expect(notifs).toHaveLength(1);
+    expect(notifs[0]?.message).toContain('pending review');
+  });
 });
 
 describe('admin refunds + transactions', () => {

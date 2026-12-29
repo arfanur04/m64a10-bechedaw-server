@@ -209,7 +209,7 @@ export async function listPublicListings(query: ListingQuery): Promise<PublicLis
 
 export async function adminSetListingStatus(
   id: string,
-  status: 'active' | 'rejected',
+  status: 'pending' | 'active' | 'rejected',
 ): Promise<ListingDocument> {
   const listing = await Listing.findOne({ _id: id, isDeleted: false });
   if (!listing) throw AppError.notFound('Listing not found');
@@ -221,9 +221,11 @@ export async function adminSetListingStatus(
     message:
       status === 'active'
         ? `Your listing "${listing.title}" was approved and is now live.`
-        : `Your listing "${listing.title}" was rejected.`,
-    // Approved listings are live on the public page; rejected ones 404 there,
-    // so send the seller to their listings instead.
+        : status === 'pending'
+          ? `Your listing "${listing.title}" is now pending review.`
+          : `Your listing "${listing.title}" was rejected.`,
+    // Approved listings are live on the public page; pending/rejected ones
+    // 404 there, so send the seller to their listings instead.
     link: status === 'active' ? `/listings/${listing.id}` : '/dashboard/seller/listings',
   });
   return listing;

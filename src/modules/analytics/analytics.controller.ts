@@ -15,7 +15,10 @@ export const buyerAnalytics = asyncHandler(async (req: Request, res: Response) =
 });
 
 export const sellerAnalytics = asyncHandler(async (req: Request, res: Response) => {
-  const data = await analyticsService.getSellerAnalytics(requireUser(req).id);
+  const data = await analyticsService.getSellerAnalytics(
+    requireUser(req).id,
+    req.query.topStatus === 'active' ? 'active' : undefined,
+  );
   sendResponse(res, { message: 'Seller analytics retrieved', data });
 });
 

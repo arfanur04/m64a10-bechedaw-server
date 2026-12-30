@@ -119,6 +119,30 @@ describe('analytics', () => {
     expect(res.body.data.popularCategories[0].category).toBe('Phones');
   });
 
+  it('seller topListings can be filtered to active only, most viewed first', async () => {
+    const seller = await createUser({ role: 'seller', sellerStatus: 'approved' });
+    const cat = await Category.create({ name: 'Phones' });
+    const mk = (title: string, views: number, status: 'pending' | 'active' | 'rejected' | 'sold') =>
+      Listing.create({
+        title, description: 'x', images: [], price: 100, categoryId: cat._id,
+        condition: 'used', location: 'Dhaka', sellerId: seller.id, status, views,
+      });
+    await mk('Pending Viral', 999, 'pending');
+    await mk('Active Popular', 50, 'active');
+    await mk('Active Quiet', 5, 'active');
+
+    const all = await request(app).get('/api/v1/analytics/seller').set(authHeader(seller.token));
+    expect(all.status).toBe(200);
+    expect(all.body.data.topListings[0].title).toBe('Pending Viral');
+
+    const active = await request(app)
+      .get('/api/v1/analytics/seller?topStatus=active')
+      .set(authHeader(seller.token));
+    expect(active.status).toBe(200);
+    const titles = (active.body.data.topListings as Array<{ title: string; status: string }>).map((l) => l.title);
+    expect(titles).toEqual(['Active Popular', 'Active Quiet']);
+  });
+
   it('seller analytics includes ordersByStatus (all received orders)', async () => {
     const { seller } = await seed();
     const res = await request(app).get('/api/v1/analytics/seller').set(authHeader(seller.token));

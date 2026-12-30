@@ -76,7 +76,7 @@ export async function getBuyerAnalytics(userId: string) {
 
 // ----------------------------------------------------------------- seller
 
-export async function getSellerAnalytics(sellerId: string) {
+export async function getSellerAnalytics(sellerId: string, topStatus?: string) {
   const [byStatus, viewsAgg, revenue, monthly, topListings, ratingAgg, categories, ordersByStatus] =
     await Promise.all([
       Listing.aggregate([
@@ -96,7 +96,13 @@ export async function getSellerAnalytics(sellerId: string) {
       ]),
       monthlyRevenue({ sellerId }),
       Listing.aggregate([
-        { $match: { sellerId, isDeleted: false } },
+        {
+          $match: {
+            sellerId,
+            isDeleted: false,
+            ...(topStatus === 'active' ? { status: 'active' } : {}),
+          },
+        },
         { $sort: { views: -1 } },
         { $limit: 5 },
         { $project: { _id: 1, title: 1, price: 1, views: 1, status: 1 } },

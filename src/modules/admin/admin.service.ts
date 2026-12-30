@@ -202,13 +202,14 @@ export async function listOrders(query: Record<string, unknown>) {
     ];
   }
 
-  const [result] = await Order.aggregate([
-    { $match: match },
-    { $sort: { createdAt: -1 } },
-    { $facet: { data: [{ $skip: skip }, { $limit: limit }], total: [{ $count: 'count' }] } },
+  const [data, total] = await Promise.all([
+    Order.find(match)
+      .populate('buyerId', 'name email profileImage businessName')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit),
+    Order.countDocuments(match),
   ]);
-  const data = result?.data ?? [];
-  const total = result?.total?.[0]?.count ?? 0;
   return { data, meta: buildMeta(total, { page, limit, skip }) };
 }
 
@@ -272,6 +273,7 @@ export async function listReviews(query: Record<string, unknown>) {
   const [data, total] = await Promise.all([
     Review.find(filter)
       .populate('reviewerId', 'name email')
+      .populate('sellerId', 'name email businessName')
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit),

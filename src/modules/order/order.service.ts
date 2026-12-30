@@ -149,8 +149,10 @@ export async function listOrdersForUser(
   const filter: Record<string, unknown> =
     scope === 'seller' ? { sellerId: userId } : { buyerId: userId };
   if (typeof query.status === 'string') filter.status = query.status;
+  const ordersQuery = Order.find(filter);
+  if (scope === 'seller') ordersQuery.populate('buyerId', 'name email');
   const [data, total] = await Promise.all([
-    Order.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
+    ordersQuery.sort({ createdAt: -1 }).skip(skip).limit(limit),
     Order.countDocuments(filter),
   ]);
   return { data, meta: buildMeta(total, { page, limit, skip }) };
